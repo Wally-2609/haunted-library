@@ -5057,6 +5057,14 @@ $('btnPauseMenu').addEventListener('click',goMenu);
 
 // === Co-op En Línea (Salas con Código y Clave vía WebRTC PeerJS, 100% compatible con Netlify) ===
 let peerJsPromise=null;
+// IMPORTANTE: para conexiones entre redes restrictivas, pegar aquí la URL de
+// credenciales TURN obtenida desde Metered (Dashboard -> TURN -> Get API Key).
+// Ejemplo de formato: https://TU_APP.metered.live/api/v1/turn/credentials?apiKey=TU_API_KEY
+// La API key de credenciales TURN de Metered está diseñada para poder consultarse
+// desde el cliente y solo permite obtener credenciales TURN de ese proyecto.
+const TURN_CREDENTIALS_URL='https://mate8.metered.live/api/v1/turn/credentials?apiKey=ef6f127fa859c860d9e77f63910fd7a96427';
+let iceServersPromise=null;
+
 function loadPeerJs(){
   if(window.Peer)return Promise.resolve(window.Peer);
   if(!peerJsPromise){
@@ -5074,9 +5082,40 @@ function loadPeerJs(){
   return peerJsPromise;
 }
 
+async function loadIceServers(){
+  if(!TURN_CREDENTIALS_URL.trim()){
+    console.warn('[Haunted Library NET] TURN no configurado: se usará STUN; algunas redes/NAT pueden impedir la conexión.');
+    return [
+      {urls:'stun:stun.l.google.com:19302'},
+      {urls:'stun:stun1.l.google.com:19302'}
+    ];
+  }
+  if(!iceServersPromise){
+    iceServersPromise=fetch(TURN_CREDENTIALS_URL,{method:'GET',cache:'no-store'})
+      .then(async response=>{
+        if(!response.ok)throw new Error(`TURN API respondió HTTP ${response.status}`);
+        const data=await response.json();
+        if(!Array.isArray(data)||!data.some(item=>String(item&&item.urls||'').includes('turn'))){
+          throw new Error('La API no devolvió servidores TURN válidos.');
+        }
+        return data;
+      })
+      .catch(err=>{iceServersPromise=null;throw err});
+  }
+  return iceServersPromise;
+}
+
+async function createGamePeer(PeerCtor,id){
+  const iceServers=await loadIceServers();
+  return new PeerCtor(id,{
+    host:'0.peerjs.com',port:443,path:'/',secure:true,debug:2,
+    config:{iceServers}
+  });
+}
+
 function genRoomCode(){
   const ch='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let s='';for(let i=0;i<5;i++)s+=ch[Math.floor(Math.random()*ch.length)];
+  let s='';for(let i=0;i<8;i++)s+=ch[Math.floor(Math.random()*ch.length)];
   return s;
 }
 function genRoomKey(){
@@ -5171,13 +5210,17 @@ const NET={
     this.setStatus('Creando sala en línea...','');
     try{
       const PeerCtor=await loadPeerJs();
-      const peer=new PeerCtor(roomToPeerId(cleanCode),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
+      const peer=await createGamePeer(PeerCtor,roomToPeerId(cleanCode));
       this.peer=peer;
-      peer.on('open',()=>{
+      peer.on('open',peerId=>{
+        console.info('[Haunted Library NET] Anfitrión registrado en PeerJS:',peerId,'sala:',cleanCode);
         this.setStatus(`Sala ${cleanCode} lista (Clave: ${cleanKey}). Esperando al compañero...`,'ok');
         if($('coopOv').style.display!=='none')renderCoopOverlay();
       });
       peer.on('connection',conn=>{
+        console.info('[Haunted Library NET] Invitado entrante desde PeerJS:',conn.peer);
+        conn.on('open',()=>console.info('[Haunted Library NET] Canal de datos entrante abierto:',conn.peer));
+        conn.on('error',err=>console.error('[Haunted Library NET] Error en canal entrante:',err));
         conn.on('data',msg=>{
           if(!msg||typeof msg!=='object')return;
           if(msg.t==='auth'){
@@ -5203,15 +5246,24 @@ const NET={
           }
         });
       });
+      peer.on('disconnected',()=>{
+        console.warn('[Haunted Library NET] Anfitrión perdió señalización con PeerJS; intentando reconectar.');
+        if(this.peer===peer&&this.role==='host'){
+          this.setStatus('Se perdió el servidor de salas. Intentando reconectar...','bad');
+          try{peer.reconnect()}catch(err){console.error('[Haunted Library NET] No se pudo reconectar:',err)}
+        }
+      });
       peer.on('error',err=>{
-        const msg=err&&err.type==='unavailable-id'?'Ese código de sala ya está en uso. Probá otro.':`Error de red: ${(err&&err.type)||'conexión'}`;
+        console.error('[Haunted Library NET] Error PeerJS anfitrión:',{type:err&&err.type,message:err&&err.message,id:peer.id,room:cleanCode});
+        const msg=err&&err.type==='unavailable-id'?'Ese código de sala ya está ocupado. Generá otro código.':`Error del servidor de salas: ${(err&&err.type)||'conexión'}`;
         this.disconnect(true);
         this.setStatus(msg,'bad');
         if($('coopOv').style.display!=='none')renderCoopOverlay();
       });
-    }catch{
+    }catch(err){
+      console.error('[Haunted Library NET] No se pudo iniciar sala:',err);
       this.disconnect(true);
-      this.setStatus('No se pudo conectar al servidor WebRTC. Revisá tu internet.','bad');
+      this.setStatus(err&&String(err.message||'').includes('TURN')?'No se pudieron cargar los servidores TURN. Revisá la URL/API key de TURN.':'No se pudo conectar al servidor de salas. Revisá tu internet.','bad');
     }
   },
   async joinRoom(code,key){
@@ -5224,14 +5276,28 @@ const NET={
     this.setStatus(`Conectando a la sala ${cleanCode}...`,'');
     try{
       const PeerCtor=await loadPeerJs();
-      const peer=new PeerCtor(undefined,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
+      const peer=await createGamePeer(PeerCtor);
       this.peer=peer;
-      peer.on('open',()=>{
-        const conn=peer.connect(roomToPeerId(cleanCode),{reliable:true});
+      peer.on('open',guestPeerId=>{
+        const targetPeerId=roomToPeerId(cleanCode);
+        console.info('[Haunted Library NET] Invitado registrado:',guestPeerId,'conectando con anfitrión:',targetPeerId,'sala:',cleanCode);
+        const conn=peer.connect(targetPeerId,{reliable:true});
         this.conn=conn;
+        const connectTimer=setTimeout(()=>{
+          if(!conn.open&&this.conn===conn&&this.role==='guest'){
+            console.error('[Haunted Library NET] Timeout esperando canal de datos. Sala destino:',targetPeerId);
+            this.setStatus('No se pudo abrir el canal con el anfitrión. Confirmá que siga dentro de la sala y que el código sea correcto.','bad');
+          }
+        },15000);
         conn.on('open',()=>{
+          clearTimeout(connectTimer);
+          console.info('[Haunted Library NET] Canal de datos con anfitrión abierto:',conn.peer);
           this.setStatus('Validando clave...','');
           conn.send({t:'auth',key:cleanKey,name:save.playerName||'Jugador 2'});
+        });
+        conn.on('error',err=>{
+          clearTimeout(connectTimer);
+          console.error('[Haunted Library NET] Error del canal invitado:',err);
         });
         conn.on('data',msg=>{
           if(!msg||typeof msg!=='object')return;
@@ -5273,15 +5339,24 @@ const NET={
           if($('coopOv').style.display!=='none')renderCoopOverlay();
         });
       });
+      peer.on('disconnected',()=>{
+        console.warn('[Haunted Library NET] Invitado perdió señalización con PeerJS; intentando reconectar.');
+        if(this.peer===peer&&this.role==='guest'){
+          this.setStatus('Se perdió el servidor de salas. Intentando reconectar...','bad');
+          try{peer.reconnect()}catch(err){console.error('[Haunted Library NET] No se pudo reconectar invitado:',err)}
+        }
+      });
       peer.on('error',err=>{
-        const msg=err&&err.type==='peer-unavailable'?'Sala no encontrada. Revisá el código.':`Error de conexión: ${(err&&err.type)||'red'}`;
+        console.error('[Haunted Library NET] Error PeerJS invitado:',{type:err&&err.type,message:err&&err.message,id:peer.id,target:roomToPeerId(cleanCode),room:cleanCode});
+        const msg=err&&err.type==='peer-unavailable'?'Peer Unavailable: el servidor no encuentra al anfitrión. Verificá que la sala siga abierta y que el código sea idéntico.':`Error de conexión: ${(err&&err.type)||'red'}`;
         this.disconnect(true);
         this.setStatus('❌ '+msg,'bad');
         if($('coopOv').style.display!=='none')renderCoopOverlay();
       });
-    }catch{
+    }catch(err){
+      console.error('[Haunted Library NET] No se pudo iniciar unión a sala:',err);
       this.disconnect(true);
-      this.setStatus('No se pudo cargar la conexión en línea. Revisá tu internet.','bad');
+      this.setStatus(err&&String(err.message||'').includes('TURN')?'No se pudieron cargar los servidores TURN. Revisá la URL/API key de TURN.':'No se pudo cargar la conexión en línea. Revisá tu internet.','bad');
     }
   },
   sendRound(){
@@ -5604,7 +5679,7 @@ function renderCoopOverlay(){
     const codeRow=document.createElement('div');codeRow.className='coopField';
     const cLbl=document.createElement('label');cLbl.textContent='Código:';
     const cIn=document.createElement('input');cIn.id='coopJoinCode';cIn.className='coopInput';cIn.maxLength=12;
-    cIn.placeholder='Ej: ABCD5';cIn.value=NET.joinCode||'';
+    cIn.placeholder='Ej: A7K4Q9M2';cIn.value=NET.joinCode||'';
     cIn.addEventListener('input',()=>{NET.joinCode=cIn.value.toUpperCase().replace(/[^A-Z0-9]/g,'')});
     codeRow.append(cLbl,cIn);
 

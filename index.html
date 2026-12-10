@@ -19,6 +19,17 @@
 }
 html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
 *{box-sizing:border-box}
+/* Evita selección, menú contextual y resaltado nativo en controles táctiles. */
+html,body,button,canvas,#padWrap,#padWrap *,#skillBar,#skillBar *,
+.skillsMini,.skillsMini *,#cv{
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+#padWrap,#padWrap button,#skillBar .skBtn,.skillsMini .smBtn,canvas{
+  touch-action:none;
+}
 body{
   margin:0;
   background:radial-gradient(circle at 50% 10%,#261840 0%,#120a1f 58%,var(--bg) 100%);
@@ -2924,6 +2935,43 @@ function hud(){
   updateBuffsHud();
 }
 
+// En móviles ejecuta las habilidades al iniciar el toque y bloquea el click sintético
+// posterior. En mouse y teclado conserva el comportamiento normal de click.
+function bindTouchGameButton(button,action){
+  if(!button||button.dataset.touchBound==='1')return;
+  button.dataset.touchBound='1';
+  let suppressClickUntil=0;
+  const press=e=>{
+    if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;
+    if(e.cancelable)e.preventDefault();
+    e.stopPropagation();
+    if(button.disabled)return;
+    suppressClickUntil=Date.now()+900;
+    button.classList.add('touchPressed');
+    try{button.setPointerCapture(e.pointerId)}catch{}
+    action(e);
+  };
+  const release=e=>{
+    if(e.pointerType==='touch'||e.pointerType==='pen'){
+      if(e.cancelable)e.preventDefault();
+      button.classList.remove('touchPressed');
+    }
+  };
+  button.addEventListener('pointerdown',press,{passive:false});
+  button.addEventListener('pointerup',release,{passive:false});
+  button.addEventListener('pointercancel',release,{passive:false});
+  button.addEventListener('lostpointercapture',()=>button.classList.remove('touchPressed'));
+  button.addEventListener('click',e=>{
+    if(Date.now()<suppressClickUntil){
+      e.preventDefault();e.stopPropagation();
+      if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+      return;
+    }
+    action(e);
+  });
+  button.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation()});
+}
+
 const MINI_SKILL_ORDER=[1,2,3,4,5,6];
 function miniKeyFor(pid,n){
   const dev=pid===0?save.p1Dev:save.p2Dev;
@@ -2944,7 +2992,7 @@ function renderMiniSkillsHud(boxId,pid,show){
     box.innerHTML=`<div class="miniTitle">⚡ Habilidades</div>`+MINI_SKILL_ORDER.map(n=>
       `<button class="smBtn" data-skill="${n}" type="button"><div class="smTop"><span class="smKey"></span><span class="smTxt"></span></div><div class="smBar"><div class="smFill"></div></div></button>`
     ).join('');
-    box.querySelectorAll('.smBtn').forEach(b=>b.addEventListener('click',()=>useSkill(+b.dataset.skill,pid)));
+    box.querySelectorAll('.smBtn').forEach(b=>bindTouchGameButton(b,()=>useSkill(+b.dataset.skill,pid)));
   }
   const titleEl=box.querySelector('.miniTitle');
   const is2P=Boolean(G?G.twoPlayer:(playMode==='local'||playMode==='online'));
@@ -4992,6 +5040,18 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){dirSet.cle
 
 addEventListener('touchstart',()=>document.body.classList.add('touch'),{once:true,passive:true});
 
+// En iOS/Android evita que una pulsación prolongada abra acciones del navegador
+// (seleccionar, copiar, buscar o menú de lectura) sobre los controles del juego.
+document.addEventListener('contextmenu',e=>{
+  if(e.target.closest('#padWrap,#skillBar,.skillsMini,#cv'))e.preventDefault();
+},true);
+document.addEventListener('selectstart',e=>{
+  if(e.target.closest('#padWrap,#skillBar,.skillsMini,#cv'))e.preventDefault();
+},true);
+document.addEventListener('dragstart',e=>{
+  if(e.target.closest('#padWrap,#skillBar,.skillsMini,#cv'))e.preventDefault();
+},true);
+
 document.querySelectorAll('#pad button').forEach(b=>{
   const d=+b.dataset.d;
   const on=e=>{
@@ -5001,18 +5061,21 @@ document.querySelectorAll('#pad button').forEach(b=>{
     dirSet.add(d);
   };
   const off=e=>{
-    e.preventDefault();
+    if(e.cancelable)e.preventDefault();
     b.classList.remove('act');
     dirSet.delete(d);
   };
-  b.addEventListener('pointerdown',on);
-  b.addEventListener('pointerup',off);
-  b.addEventListener('pointercancel',off);
+  b.addEventListener('pointerdown',on,{passive:false});
+  b.addEventListener('pointerup',off,{passive:false});
+  b.addEventListener('pointercancel',off,{passive:false});
+  b.addEventListener('lostpointercapture',off);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
 });
 
 // Joystick táctil analógico + clic derecho para voltereta sobre el canvas
 let touchOrigin=null;
-cv.addEventListener('contextmenu',e=>{e.preventDefault();useSkill(2)});
+// La voltereta con mouse se procesa en pointerdown; aquí solo se bloquea el menú nativo.
+cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{
   if(!G||G.over||G.paused)return;
   if(e.button===2){e.preventDefault();useSkill(2);return}
@@ -5030,13 +5093,13 @@ const endTouch=e=>{if(touchOrigin&&e.pointerId===touchOrigin.id){touchOrigin=nul
 cv.addEventListener('pointerup',endTouch);
 cv.addEventListener('pointercancel',endTouch);
 
-// Botones de habilidades e interfaz
+// Botones de habilidades e interfaz: respuesta inmediata al tacto, sin menú contextual.
 document.querySelectorAll('#skillBar .skBtn').forEach(b=>{
-  b.addEventListener('click',()=>useSkill(+b.dataset.skill));
+  bindTouchGameButton(b,()=>useSkill(+b.dataset.skill));
 });
-$('padDrop').addEventListener('click',()=>useSkill(1));
-$('padRoll').addEventListener('click',()=>useSkill(2));
-$('padHide').addEventListener('click',()=>useSkill(6));
+bindTouchGameButton($('padDrop'),()=>useSkill(1));
+bindTouchGameButton($('padRoll'),()=>useSkill(2));
+bindTouchGameButton($('padHide'),()=>useSkill(6));
 $('btnSpeak').addEventListener('click',()=>useSkill(3,0));
 $('pic').addEventListener('click',()=>{if($('pic').querySelector('.picFallback')&&G)loadWordImage((G.vs&&G.players[0])?G.players[0].word:G.w,$('pic'));useSkill(3,0);});
 if($('btnSpeak2'))$('btnSpeak2').addEventListener('click',()=>useSkill(3,1));

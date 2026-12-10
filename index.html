@@ -1537,7 +1537,21 @@ body.mobileGame .mobileActiveSkills .smBtn{
   }
 }
 
-</style></head><body>
+</style><style id="pwa-mobile-performance">
+/* Reduce GPU compositing work on installed/mobile devices while retaining the translucent HUD. */
+@media (max-width: 1100px), (pointer: coarse) {
+  body.mobileGame #topbar,
+  body.mobileGame .buff,
+  body.mobileGame #pad button,
+  body.mobileGame .mobileActiveSkills .smBtn,
+  body.mobileGame #mobileWordCard,
+  body.mobileGame #mobileWordToggle {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+</style>
+</head><body>
 <div id="app">
   <div id="topbar">
     <div id="topLeft"><div id="hearts" aria-label="Vidas"></div><span id="lvlStat" class="lvlBadge">Nv. 1</span></div>
@@ -2468,7 +2482,18 @@ function resizeCanvas(){
   ch=Math.max(190,Math.floor(ch));
   cv.style.width=cw+'px';
   cv.style.height=ch+'px';
-  const dpr=Math.min(window.devicePixelRatio||1,2.5);
+  // Las pantallas móviles de alta densidad pueden multiplicar demasiado el
+  // coste de pintar el canvas. En PWA/móvil limitamos la resolución interna
+  // sin cambiar el tamaño visual ni la lógica del juego.
+  const mobileViewport=typeof isMobileGameViewport==='function'&&isMobileGameViewport();
+  const installedMode=Boolean(
+    (window.matchMedia&&(
+      window.matchMedia('(display-mode: fullscreen)').matches||
+      window.matchMedia('(display-mode: standalone)').matches
+    ))||navigator.standalone===true
+  );
+  const dprLimit=mobileViewport?(installedMode?1.4:1.55):2.5;
+  const dpr=Math.min(window.devicePixelRatio||1,dprLimit);
   const bw=Math.max(LOGICAL_W,Math.round(cw*dpr));
   const bh=Math.max(LOGICAL_H,Math.round(ch*dpr));
   if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh}
@@ -4494,6 +4519,23 @@ function getInputVecFor(idx=0){
 }
 function getInputVec(){return getInputVecFor(getLocalPlayerIdx())}
 
+// Unifica todos los dispositivos del invitado remoto. El invitado es el jugador
+// 2 (índice 1), pero el teclado legado escribe en dirSet (índice 0), mientras
+// que la cruceta táctil y el gamepad escriben en el índice 1.
+function getGuestInputVec(){
+  if(typeof gpState!=='undefined'&&gpState.vec){
+    if(gpState.vec[1])return gpState.vec[1];
+    if(gpState.vec[0])return gpState.vec[0];
+  }
+  if(touchVec)return touchVec;
+  const ds=dirSetP2&&dirSetP2.size?dirSetP2:dirSet;
+  let ix=(ds.has(3)?1:0)-(ds.has(2)?1:0);
+  let iy=(ds.has(1)?1:0)-(ds.has(0)?1:0);
+  if(!ix&&!iy)return null;
+  if(ix&&iy){ix*=Math.SQRT1_2;iy*=Math.SQRT1_2}
+  return{x:ix,y:iy};
+}
+
 function resolveCircleWalls(pos,rad,isPlayer=false){
   for(let pass=0;pass<3;pass++){
     const minX=Math.floor(pos.x-rad-0.5),maxX=Math.ceil(pos.x+rad+0.5);
@@ -5375,7 +5417,7 @@ function draw(){
   const sx=cv.width/LOGICAL_W,sy=cv.height/LOGICAL_H;
   ctx.setTransform(sx,0,0,sy,0,0);
   ctx.imageSmoothingEnabled=true;
-  ctx.imageSmoothingQuality='high';
+  ctx.imageSmoothingQuality=(typeof isMobileGameViewport==='function'&&isMobileGameViewport())?'medium':'high';
 
   ctx.save();
   if(t<G.shakeUntil){
@@ -6278,11 +6320,11 @@ async function loadIceServers(){
   return iceServersPromise;
 }
 
-async function createGamePeer(PeerCtor,id){
-  const iceServers=await loadIceServers();
+async function createGamePeer(PeerCtor,id,iceServers=null){
+  const servers=iceServers||await loadIceServers();
   return new PeerCtor(id,{
-    host:'0.peerjs.com',port:443,path:'/',secure:true,debug:2,
-    config:{iceServers}
+    host:'0.peerjs.com',port:443,path:'/',secure:true,debug:1,
+    config:{iceServers:servers}
   });
 }
 
@@ -6312,6 +6354,13 @@ const NET={
   guestName:'',
   hostName:'',
   guestIn:null,
+  guestInputAt:0,
+  inputSeq:0,
+  lastGuestInputSeq:0,
+  snapshotSeq:0,
+  lastAppliedSnapSeq:0,
+  roundSeq:0,
+  lastAppliedRoundSeq:0,
   targetSnap:null,
   lastSnapAt:0,
   lastInAt:0,
@@ -6335,7 +6384,22 @@ const NET={
     this.updateBadge();
   },
   send(msg){
-    if(this.conn&&this.conn.open){try{this.conn.send(msg)}catch{}}
+    if(!this.conn||!this.conn.open)return;
+    // Las posiciones son estados reemplazables: si el canal tiene cola,
+    // descartamos este snapshot y esperamos al siguiente, más reciente.
+    // Así evitamos que la conexión reproduzca posiciones viejas con retraso.
+    if(msg&&msg.t==='snap'){
+      const dc=this.conn.dataChannel;
+      const buffered=dc&&Number.isFinite(dc.bufferedAmount)?dc.bufferedAmount:0;
+      const queued=Number(this.conn.bufferSize||0);
+      if(buffered>64*1024||queued>3){
+        this.droppedSnapshots=(this.droppedSnapshots||0)+1;
+        return;
+      }
+    }
+    try{this.conn.send(msg)}catch(err){
+      console.warn('[Haunted Library NET] No se pudo enviar mensaje:',err);
+    }
   },
   emit(ev){
     if(this.role==='host')this.send({t:'ev',ev});
@@ -6343,7 +6407,9 @@ const NET={
   disconnect(silent=false){
     if(this.conn){try{this.conn.close()}catch{} this.conn=null;}
     if(this.peer){try{this.peer.destroy()}catch{} this.peer=null;}
-    this.role='none';this.connected=false;this.guestIn=null;this.targetSnap=null;
+    this.role='none';this.connected=false;this.guestIn=null;this.guestInputAt=0;
+    this.lastGuestInputSeq=0;this.lastAppliedSnapSeq=0;this.lastAppliedRoundSeq=0;
+    this.targetSnap=null;this.snapshotCache=Object.create(null);
     this.updateBadge();
     if(!silent){
       this.setStatus('Desconectado de la sala.','');
@@ -6363,11 +6429,12 @@ const NET={
     const rawName=cleanPlayerName((msg&&msg.name)||'Jugador 2')||'Jugador 2';
     this.guestName=isTextAppropriate(rawName)?rawName:'Jugador 2';
     this.conn=conn;
+    this.guestIn=null;this.guestInputAt=0;this.lastGuestInputSeq=0;
     this.connected=true;
     try{conn.send({t:'auth_ok',hostName:save.playerName||'Anfitrión',len,diffKey,hint})}catch{}
     this.setStatus(`✅ ¡${this.guestName} entró a la sala! Tocá "Empezar Co-op".`,'ok');
     if($('coopOv').style.display!=='none')renderCoopOverlay();
-    if(G&&!G.over&&G.coop&&G.players&&G.players[1]){
+    if(G&&!G.over&&(G.coop||G.vs)&&G.players&&G.players[1]){
       G.players[1].name=this.guestName;
       this.sendRound();
     }
@@ -6382,8 +6449,9 @@ const NET={
     this.role='host';this.roomCode=cleanCode;this.roomKey=cleanKey;
     this.setStatus('Creando sala en línea...','');
     try{
-      const PeerCtor=await loadPeerJs();
-      const peer=await createGamePeer(PeerCtor,roomToPeerId(cleanCode));
+      this.setStatus('Preparando conexión segura...','');
+      const [PeerCtor,iceServers]=await Promise.all([loadPeerJs(),loadIceServers()]);
+      const peer=await createGamePeer(PeerCtor,roomToPeerId(cleanCode),iceServers);
       this.peer=peer;
       peer.on('open',peerId=>{
         console.info('[Haunted Library NET] Anfitrión registrado en PeerJS:',peerId,'sala:',cleanCode);
@@ -6392,7 +6460,11 @@ const NET={
       });
       peer.on('connection',conn=>{
         console.info('[Haunted Library NET] Invitado entrante desde PeerJS:',conn.peer);
-        conn.on('open',()=>console.info('[Haunted Library NET] Canal de datos entrante abierto:',conn.peer));
+        conn.on('open',()=>{
+          console.info('[Haunted Library NET] Canal de datos entrante abierto:',conn.peer,'ordenado:',conn.dataChannel&&conn.dataChannel.ordered);
+          this.setStatus('Canal de datos establecido. Validando invitado...','');
+        });
+        conn.on('iceStateChanged',state=>console.info('[Haunted Library NET] ICE anfitrión:',state));
         conn.on('error',err=>console.error('[Haunted Library NET] Error en canal entrante:',err));
         conn.on('data',msg=>{
           if(!msg||typeof msg!=='object')return;
@@ -6403,11 +6475,20 @@ const NET={
           }
           if(conn!==this.conn)return;
           if(msg.t==='in'){
+            const seq=Number(msg.seq)||0;
+            if(seq&&seq<=this.lastGuestInputSeq)return;
+            if(seq)this.lastGuestInputSeq=seq;
+            this.guestInputAt=performance.now();
             this.guestIn=(msg.x||msg.y)?{x:+msg.x||0,y:+msg.y||0}:null;
           }else if(msg.t==='sk'){
             useSkill(+msg.n,1);
           }else if(msg.t==='pause'){
             setPaused(Boolean(msg.val));
+          }else if(msg.t==='round_ready'){
+            if(Number(msg.roundId)>=this.roundSeq){
+              this.setStatus('✅ El invitado cargó y sincronizó la partida.','ok');
+              console.info('[Haunted Library NET] Invitado listo para jugar. Ronda:',msg.roundId);
+            }
           }
         });
         conn.on('close',()=>{
@@ -6448,13 +6529,14 @@ const NET={
     this.role='guest';this.roomCode=cleanCode;this.joinCode=cleanCode;this.joinKey=cleanKey;
     this.setStatus(`Conectando a la sala ${cleanCode}...`,'');
     try{
-      const PeerCtor=await loadPeerJs();
-      const peer=await createGamePeer(PeerCtor);
+      this.setStatus('Preparando conexión segura...','');
+      const [PeerCtor,iceServers]=await Promise.all([loadPeerJs(),loadIceServers()]);
+      const peer=await createGamePeer(PeerCtor,undefined,iceServers);
       this.peer=peer;
       peer.on('open',guestPeerId=>{
         const targetPeerId=roomToPeerId(cleanCode);
         console.info('[Haunted Library NET] Invitado registrado:',guestPeerId,'conectando con anfitrión:',targetPeerId,'sala:',cleanCode);
-        const conn=peer.connect(targetPeerId,{reliable:true});
+        const conn=peer.connect(targetPeerId,{reliable:false});
         this.conn=conn;
         const connectTimer=setTimeout(()=>{
           if(!conn.open&&this.conn===conn&&this.role==='guest'){
@@ -6464,10 +6546,12 @@ const NET={
         },15000);
         conn.on('open',()=>{
           clearTimeout(connectTimer);
-          console.info('[Haunted Library NET] Canal de datos con anfitrión abierto:',conn.peer);
+          console.info('[Haunted Library NET] Canal de datos con anfitrión abierto:',conn.peer,'ordenado:',conn.dataChannel&&conn.dataChannel.ordered);
+          this.setStatus('Canal de datos establecido. Validando sala...','');
           this.setStatus('Validando clave...','');
           conn.send({t:'auth',key:cleanKey,name:save.playerName||'Jugador 2'});
         });
+        conn.on('iceStateChanged',state=>console.info('[Haunted Library NET] ICE invitado:',state));
         conn.on('error',err=>{
           clearTimeout(connectTimer);
           console.error('[Haunted Library NET] Error del canal invitado:',err);
@@ -6478,7 +6562,12 @@ const NET={
             this.connected=true;this.hostName=msg.hostName||'Anfitrión';
             len=msg.len||len;hint=typeof msg.hint==='boolean'?msg.hint:hint;
             if(msg.diffKey&&DIFFS[msg.diffKey])diffKey=msg.diffKey;
-            this.setStatus(`✅ ¡Conectado con ${this.hostName}! Esperando que inicie la partida...`,'ok');
+            this.setStatus(
+              G&&G.netRole==='guest'&&!G.over
+                ?'✅ Partida recibida. Sincronizando...'
+                :`✅ ¡Conectado con ${this.hostName}! Esperando que inicie la partida...`,
+              'ok'
+            );
             if($('coopOv').style.display!=='none')renderCoopOverlay();
           }else if(msg.t==='auth_err'){
             const rsn=msg.reason||'Clave incorrecta.';
@@ -6534,8 +6623,10 @@ const NET={
   },
   sendRound(){
     if(this.role!=='host'||!this.connected||!G)return;
+    this.snapshotCache=Object.create(null);
+    const roundId=++this.roundSeq;
     this.send({
-      t:'round',
+      t:'round',roundId,
       r:G.r,tier:G.tier,len,hint,diffKey,vs:Boolean(G.vs),mapIdx:G.mapIdx??(G.r%MAPS.length),w:G.w,
       p1Word:G.players[0]?G.players[0].word:G.w,
       p2Word:G.players[1]?(G.players[1].word||''):'',
@@ -6551,6 +6642,10 @@ const NET={
     });
   },
   applyRound(msg){
+    const incomingRoundId=Number(msg.roundId)||0;
+    if(incomingRoundId&&incomingRoundId<=this.lastAppliedRoundSeq)return;
+    if(incomingRoundId)this.lastAppliedRoundSeq=incomingRoundId;
+    this.lastAppliedSnapSeq=0;
     clearTimers();capturingAction=null;
     playMode='online';
     const isVs=Boolean(msg.vs);
@@ -6616,13 +6711,19 @@ const NET={
     resizeCanvas();
     say(isVs?`⚔️ ¡Versus en línea contra ${G.players[0].name}!`:`🌐 Nivel ${G.r+1} en línea con ${G.players[0].name}!`);
     hud();
+    // Confirma que el invitado ya construyó el escenario y está listo para recibir estados.
+    this.send({t:'round_ready',roundId:incomingRoundId});
+    this.setStatus('✅ Partida cargada. Sincronizando movimientos...','ok');
   },
   hostTick(now){
     if(this.role!=='host'||!this.connected||!G)return;
-    if(now-this.lastSnapAt<33)return;
+    // 20 snapshots/s: la interpolación del invitado completa los cuadros intermedios.
+    // Si dejan de llegar entradas, soltar el movimiento para evitar que el jugador siga andando.
+    if(this.guestInputAt&&now-this.guestInputAt>220){this.guestIn=null;this.guestInputAt=0;}
+    if(now-this.lastSnapAt<50)return;
     this.lastSnapAt=now;
-    this.send({
-      t:'snap',gt:Math.round(G.t),
+    const snapshot={
+      t:'snap',seq:++this.snapshotSeq,gt:Math.round(G.t),
       lives:G.lives,score:G.score,r:G.r,tier:G.tier,vs:Boolean(G.vs),
       awake:G.awake,wake:G.wake,noise:+G.noise.toFixed(1),
       paused:G.paused,over:G.over,hit:G.hit,freeze:G.freeze,
@@ -6631,9 +6732,6 @@ const NET={
       lightBoostUntil:G.lightBoostUntil,ghostFrozenUntil:G.ghostFrozenUntil,ghostStunUntil:G.ghostStunUntil,ghostSlowUntil:G.ghostSlowUntil,
       bootsUntil:G.bootsUntil,magnetUntil:G.magnetUntil,cloakUntil:G.cloakUntil,
       flashUntil:G.flashUntil,hushSpeedUntil:G.hushSpeedUntil,flashLeft:G.flashLeft,hintLeft:G.hintLeft,skillCd:G.skillCd,
-      pzStates:(G.puzzles||[]).map(pz=>pz.type==='sync'?Boolean(pz.unlocked):Boolean(pz.open)),
-      vsSt:G.vs?G.players.map(pl=>({word:pl.word||'',slots:pl.slots||[],wordsDone:pl.wordsDone||0,lives:pl.lives??3,stunUntil:Math.round(pl.stunUntil||0),spawnSafeUntil:Math.round(pl.spawnSafeUntil||0),hintLeft:pl.hintLeft??hintMaxFor((pl.word||'').length)})):null,
-      slots:G.slots,L:G.L,items:G.items,hazards:G.hazards,
       g:{x:+G.g.x.toFixed(3),y:+G.g.y.toFixed(3),tx:G.g.tx,ty:G.g.ty,d:G.g.d,confused:G.g.confused},
       pls:G.players.map(pl=>[
         +pl.x.toFixed(3),+pl.y.toFixed(3),pl.dir,pl.f,pl.moving?1:0,pl.carry||'',
@@ -6642,10 +6740,33 @@ const NET={
         Math.round(pl.hideEnergy),Math.round(pl.hideCdUntil),Math.round(pl.slowUntil),Math.round(pl.dodgeBoostUntil),
         pl.flashLeft??3,Math.round(pl.flashCdUntil||0),Math.round(pl.bootsUntil||0),Math.round(pl.cloakUntil||0)
       ])
-    });
+    };
+    // Estos grupos cambian mucho menos que las posiciones. Se envían solo
+    // cuando su contenido cambia; el invitado conserva la última copia válida.
+    const changedFields={
+      pzStates:(G.puzzles||[]).map(pz=>pz.type==='sync'?Boolean(pz.unlocked):Boolean(pz.open)),
+      vsSt:G.vs?G.players.map(pl=>({word:pl.word||'',slots:pl.slots||[],wordsDone:pl.wordsDone||0,lives:pl.lives??3,stunUntil:Math.round(pl.stunUntil||0),spawnSafeUntil:Math.round(pl.spawnSafeUntil||0),hintLeft:pl.hintLeft??hintMaxFor((pl.word||'').length)})):null,
+      slots:G.slots,
+      L:G.L,
+      items:G.items,
+      hazards:G.hazards
+    };
+    if(!this.snapshotCache)this.snapshotCache=Object.create(null);
+    for(const [key,value] of Object.entries(changedFields)){
+      let signature;
+      try{signature=JSON.stringify(value??null)}catch(_){signature='';}
+      if(this.snapshotCache[key]!==signature){
+        snapshot[key]=value;
+        this.snapshotCache[key]=signature;
+      }
+    }
+    this.send(snapshot);
   },
   applySnapshot(s){
     if(!G)return;
+    const snapSeq=Number(s.seq)||0;
+    if(snapSeq&&snapSeq<=this.lastAppliedSnapSeq)return;
+    if(snapSeq)this.lastAppliedSnapSeq=snapSeq;
     if(typeof s.gt==='number'&&Math.abs(G.t-s.gt)>180)G.t=s.gt;
     G.lives=s.lives;G.score=s.score;G.r=s.r;G.tier=s.tier;
     if(typeof s.vs==='boolean'){G.vs=s.vs;G.coop=!s.vs}
@@ -6740,7 +6861,7 @@ const NET={
       G.g.y+=(G.g.sy-G.g.y)*ghostBlend;
     }
 
-    const v=G.paused||G.over?null:getInputVecFor(0);
+    const v=G.paused||G.over?null:getGuestInputVec();
     const local=G.players[localIdx];
     const predicted=local?predictGuestMovement(dt,local,v):false;
 
@@ -6762,7 +6883,7 @@ const NET={
     const key=v?`${v.x.toFixed(2)},${v.y.toFixed(2)}`:'0,0';
     if(key!==this.lastInKey||(v&&now-this.lastInAt>=33)){
       this.lastInKey=key;this.lastInAt=now;
-      this.send({t:'in',x:v?+v.x.toFixed(2):0,y:v?+v.y.toFixed(2):0});
+      this.send({t:'in',seq:++this.inputSeq,x:v?+v.x.toFixed(2):0,y:v?+v.y.toFixed(2):0});
     }
   }
 };

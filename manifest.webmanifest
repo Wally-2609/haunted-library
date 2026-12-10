@@ -1,10 +1,10 @@
 {
-  "id": "./",
+  "id": "./index.html",
   "name": "La Biblioteca Embrujada",
   "short_name": "Biblioteca",
   "description": "Juego de palabras y supervivencia en una biblioteca embrujada.",
   "lang": "es-AR",
-  "start_url": "./?origen=pwa",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
   "display_override": [

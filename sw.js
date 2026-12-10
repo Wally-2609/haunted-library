@@ -1,4 +1,4 @@
-const CACHE_NAME = 'haunted-library-pwa-v1';
+const CACHE_NAME = 'haunted-library-pwa-v4';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -19,27 +19,35 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(name => name.startsWith('haunted-library-pwa-') && name !== CACHE_NAME)
-      .map(name => caches.delete(name)));
+    await Promise.all(
+      names
+        .filter(name => name.startsWith('haunted-library-pwa-') && name !== CACHE_NAME)
+        .map(name => caches.delete(name))
+    );
     await self.clients.claim();
   })());
 });
 
 self.addEventListener('fetch', event => {
   const request = event.request;
+  if (request.method !== 'GET') return;
+
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
         const response = await fetch(request);
-        if (response && response.ok) await cache.put('./index.html', response.clone());
-        return response;
-      } catch (_) {
-        return (await cache.match('./index.html')) || Response.error();
+        if (response && response.ok) {
+          await cache.put('./index.html', response.clone());
+          return response;
+        }
+      } catch (error) {
+        // Si no hay red, intentar abrir la copia local del juego.
       }
+      return (await cache.match('./index.html')) || Response.error();
     })());
     return;
   }
@@ -48,12 +56,15 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(request);
     if (cached) return cached;
+
     try {
       const response = await fetch(request);
-      if (response && response.ok) cache.put(request, response.clone()).catch(() => {});
+      if (response && response.ok) {
+        cache.put(request, response.clone()).catch(() => {});
+      }
       return response;
-    } catch (_) {
-      return cached || Response.error();
+    } catch (error) {
+      return Response.error();
     }
   })());
 });

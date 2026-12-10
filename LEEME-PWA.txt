@@ -1,0 +1,40 @@
+HAUNTED LIBRARY — PWA CORREGIDA
+
+IMPORTANTE: los archivos de esta carpeta deben quedar directamente en la raiz publicada de Netlify.
+No subas una carpeta padre que contenga otra carpeta con el proyecto.
+
+ESTRUCTURA CORRECTA:
+  index.html
+  manifest.webmanifest
+  sw.js
+  _headers
+  icons/
+    icon-192.png
+    icon-512.png
+    icon-512-maskable.png
+    apple-touch-icon.png
+
+PUBLICACION EN NETLIFY:
+1. Descomprime el ZIP.
+2. Copia TODO lo que aparece dentro (index.html, manifest, sw.js, _headers e icons/) a la raiz del repositorio o directorio publicado.
+3. Comprueba que index.html quede al mismo nivel que manifest.webmanifest y sw.js.
+4. Publica un nuevo deploy.
+5. Abre el sitio web HTTPS primero desde Chrome/Safari para confirmar que el juego carga en el navegador.
+6. Desinstala/elimina el acceso directo PWA antiguo y vuelve a instalarlo desde la web actualizada.
+
+INICIO PWA:
+- start_url: ./index.html
+- display: fullscreen
+- orientation: landscape
+- Service Worker cache v4; reemplaza automáticamente cachés anteriores.
+
+Si la página web normal también muestra solo el icono o queda en blanco, la PWA no es el origen del problema: revisa la URL publicada, el index.html desplegado y la consola del navegador.
+
+
+CAMBIOS ONLINE v4:
+- El invitado lee los controles táctiles, joystick y gamepad desde el jugador local correcto.
+- La carga de PeerJS y credenciales TURN se inicia en paralelo.
+- El canal de juego es no ordenado para priorizar estados recientes.
+- Los paquetes de movimiento llevan secuencia para descartar estados antiguos.
+- El anfitrión libera movimiento si dejan de llegar entradas.
+- El invitado confirma cuando terminó de cargar la ronda.

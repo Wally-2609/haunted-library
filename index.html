@@ -5108,7 +5108,15 @@ const NET={
     this.setStatus('Creando sala en línea...','');
     try{
       const PeerCtor=await loadPeerJs();
-      const peer=new PeerCtor(roomToPeerId(cleanCode),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
+      const peer=new PeerCtor(roomToPeerId(cleanCode),{
+		  debug:3,
+		  config:{
+			iceServers:[
+			  {urls:'stun:stun.l.google.com:19302'},
+			  {urls:'stun:stun1.l.google.com:19302'}
+			]
+		  }
+		});
       this.peer=peer;
       peer.on('open',()=>{
         this.setStatus(`Sala ${cleanCode} lista (Clave: ${cleanKey}). Esperando al compañero...`,'ok');
@@ -5161,14 +5169,23 @@ const NET={
     this.setStatus(`Conectando a la sala ${cleanCode}...`,'');
     try{
       const PeerCtor=await loadPeerJs();
-      const peer=new PeerCtor(undefined,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
+		  const peer=new PeerCtor(undefined,{
+	  debug:3,
+	  config:{
+		iceServers:[
+		  {urls:'stun:stun.l.google.com:19302'},
+		  {urls:'stun:stun1.l.google.com:19302'}
+		]
+	  }
+	});
       this.peer=peer;
-      peer.on('open',()=>{
-        const conn=peer.connect(roomToPeerId(cleanCode),{reliable:true});
+      peer.on('open',id=>{
+	  console.log('[HOST] Peer registrado:',id);
+	  console.log('[HOST] Sala esperada:',roomToPeerId(cleanCode));
         this.conn=conn;
-        conn.on('open',()=>{
-          this.setStatus('Validando clave...','');
-          conn.send({t:'auth',key:cleanKey,name:save.playerName||'Jugador 2'});
+        peer.on('open',id=>{
+		  console.log('[GUEST] Peer registrado:',id);
+		  console.log('[GUEST] Buscando:',roomToPeerId(cleanCode));
         });
         conn.on('data',msg=>{
           if(!msg||typeof msg!=='object')return;

@@ -2,6 +2,23 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>La Biblioteca Embrujada</title>
+<meta name="theme-color" content="#120a1f">
+<meta name="application-name" content="La Biblioteca Embrujada">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Biblioteca Embrujada">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+<style>
+@media (display-mode: fullscreen) {
+  /* La PWA ya se inicia inmersiva; no ofrecer un segundo botón fullscreen. */
+  #btnFull { display: none !important; }
+}
+</style>
+
 <style>
 :root{
   box-sizing:border-box;
@@ -6884,4 +6901,52 @@ goMenu();
 if(NET.pendingRoom)openCoopOverlay('join',NET.pendingRoom);
 resizeCanvas();
 requestAnimationFrame(loop);
+
+
+// === Instalación PWA: caché del juego y orientación horizontal ===
+(() => {
+  const isCoarseDevice = () => {
+    try {
+      return matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    } catch (_) { return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); }
+  };
+  const isInstalledPwa = () => {
+    try {
+      return matchMedia('(display-mode: fullscreen)').matches ||
+             matchMedia('(display-mode: standalone)').matches ||
+             matchMedia('(display-mode: minimal-ui)').matches ||
+             navigator.standalone === true;
+    } catch (_) { return navigator.standalone === true; }
+  };
+  const requestLandscape = () => {
+    if (!isCoarseDevice() || !isInstalledPwa()) return;
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('landscape').catch(() => {
+          // La orientación del manifiesto es la preferencia principal.
+          // Algunos navegadores solo permiten lock bajo ciertas condiciones.
+        });
+      }
+    } catch (_) {}
+  };
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js', { scope: './' })
+        .then(registration => {
+          // Solicita comprobar actualizaciones al abrir la aplicación.
+          registration.update().catch(() => {});
+        })
+        .catch(error => console.warn('[PWA] No se pudo registrar el service worker:', error));
+    }, { once: true });
+  }
+
+  // El manifiesto fija landscape en las plataformas compatibles; este intento
+  // adicional ayuda en navegadores que admiten Screen Orientation API.
+  window.addEventListener('load', requestLandscape, { once: true });
+  window.addEventListener('pageshow', requestLandscape);
+  document.addEventListener('pointerdown', requestLandscape, { passive: true });
+  document.addEventListener('touchend', requestLandscape, { passive: true });
+})();
+
 </script></body></html>

@@ -1475,6 +1475,51 @@ body.mobileGame #padWrap{display:flex!important}
   }
 }
 
+
+
+/* Ajuste de comodidad táctil: objetivos mayores para cruceta y habilidades.
+   Solo afecta la interfaz móvil; el diseño y controles de escritorio permanecen intactos. */
+body.mobileGame #pad{
+  grid-template-columns:repeat(3,clamp(50px,8.8vmin,64px)) !important;
+  grid-template-rows:repeat(3,clamp(50px,8.8vmin,64px)) !important;
+  gap:4px !important;
+}
+body.mobileGame #pad button{
+  font-size:clamp(20px,3.8vmin,26px) !important;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+body.mobileGame .mobileActiveSkills{
+  grid-template-columns:repeat(3,clamp(50px,8vmin,58px)) !important;
+  grid-auto-rows:clamp(50px,8vmin,58px) !important;
+  gap:6px !important;
+}
+body.mobileGame .mobileActiveSkills .smIcon{
+  width:30px !important;
+  height:30px !important;
+}
+body.mobileGame .mobileActiveSkills .smBtn{
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+
+/* En horizontal con poca altura, el tamaño crece sin invadir la zona central. */
+@media (max-height:430px) and (orientation:landscape){
+  body.mobileGame #pad{
+    grid-template-columns:repeat(3,clamp(48px,11vh,54px)) !important;
+    grid-template-rows:repeat(3,clamp(48px,11vh,54px)) !important;
+  }
+  body.mobileGame .mobileActiveSkills{
+    grid-template-columns:repeat(3,clamp(48px,11vh,54px)) !important;
+    grid-auto-rows:clamp(48px,11vh,54px) !important;
+    gap:5px !important;
+  }
+  body.mobileGame .mobileActiveSkills .smIcon{
+    width:28px !important;
+    height:28px !important;
+  }
+}
+
 </style></head><body>
 <div id="app">
   <div id="topbar">
@@ -2249,6 +2294,9 @@ function isMobileGameViewport(){
 
 let mobileWordExpanded=true;
 let mobileWordWasMoving=false;
+let mobileWordLastKey=null;
+let mobileWordRevealUntil=0;
+let mobileWordAutoHidePending=false;
 
 function restoreMobileWordContent(){
   const card=$('mobileWordCard');
@@ -2268,6 +2316,15 @@ function updateMobileWordDockVisibility(){
   toggle.textContent=expanded?'⌃':'⌄';
   toggle.setAttribute('aria-expanded',String(expanded));
   toggle.setAttribute('aria-label',expanded?'Ocultar imagen y letras':'Mostrar imagen y letras');
+}
+
+// Vuelve a mostrar la imagen y las letras al empezar una palabra nueva o al usar «Oír».
+// Si el jugador ya está caminando, se da un breve margen para que pueda verlas antes de plegarlas.
+function revealMobileWordPanel(){
+  mobileWordExpanded=true;
+  mobileWordAutoHidePending=true;
+  mobileWordRevealUntil=(typeof performance!=='undefined'?performance.now():Date.now())+1250;
+  if(document.body.classList.contains('mobileGame'))updateMobileWordDockVisibility();
 }
 
 function updateMobileWordDockLayout(){
@@ -2351,6 +2408,9 @@ if(mobileWordToggle){
   mobileWordToggle.addEventListener('click',e=>{
     e.preventDefault();
     mobileWordExpanded=!mobileWordExpanded;
+    // Una apertura manual conserva el comportamiento actual: se pliega al comenzar
+    // el siguiente desplazamiento, no por el temporizador de una apertura automática.
+    mobileWordAutoHidePending=false;
     updateMobileWordDockVisibility();
   });
 }
@@ -2361,8 +2421,19 @@ function syncMobileWordPanelMotion(){
   if(!dock||dock.classList.contains('side'))return;
   const player=typeof getLocalPlayer==='function'?getLocalPlayer():null;
   const moving=Boolean(player&&player.moving)||Boolean(touchVec)||Boolean((typeof dirSet!=='undefined'&&dirSet.size)||(typeof dirSetP2!=='undefined'&&dirSetP2.size));
-  // Se pliega una sola vez al comenzar el desplazamiento; el jugador puede abrirlo manualmente.
-  if(moving&&!mobileWordWasMoving){
+  const now=typeof performance!=='undefined'?performance.now():Date.now();
+  if(moving&&mobileWordAutoHidePending){
+    // Si «Oír» o una palabra nueva abrió el panel mientras ya caminaba,
+    // dejarlo visible un instante y plegarlo después.
+    if(now>=mobileWordRevealUntil){
+      mobileWordExpanded=false;
+      mobileWordAutoHidePending=false;
+      updateMobileWordDockVisibility();
+    }
+  }else if(!moving){
+    mobileWordAutoHidePending=false;
+  }else if(moving&&!mobileWordWasMoving){
+    // Comportamiento existente: al empezar a caminar se oculta el panel.
     mobileWordExpanded=false;
     updateMobileWordDockVisibility();
   }
@@ -3513,6 +3584,10 @@ function attachPlayerProxies(obj){
 
 function start(){
   recordRunScore();
+  mobileWordLastKey=null;
+  mobileWordExpanded=true;
+  mobileWordAutoHidePending=false;
+  mobileWordWasMoving=false;
   clearTimers();
   capturingAction=null;
   $('ov').style.display='none';
@@ -3855,6 +3930,15 @@ function updatePuzzles(dts){
 
 function hud(){
   if(!G)return;
+  // La identidad incluye ronda y palabra local: al cambiar cualquiera de ellas
+  // volvemos a mostrar la imagen y las letras, incluso si la palabra se repite.
+  const panelPlayer=G.vs&&typeof getLocalPlayer==='function'?getLocalPlayer():null;
+  const panelWord=G.vs?(panelPlayer&&panelPlayer.word||G.w||''):(G.w||'');
+  const panelWordKey=[G.r??0,G.tier??0,G.mapIdx??0,G.vs?'vs':'solo',(panelPlayer?panelPlayer.id:''),(panelPlayer?panelPlayer.wordsDone:0),panelWord].join('|');
+  if(panelWordKey!==mobileWordLastKey){
+    mobileWordLastKey=panelWordKey;
+    revealMobileWordPanel();
+  }
   renderHearts(G.lives);
   const lvl=$('lvlStat');
   lvl.textContent=G.vs?`⚔️ VS`:G.tier>0?`Nv. ${G.r+1} · 🔥+${G.tier}`:`Nv. ${G.r+1}`;
@@ -4352,6 +4436,8 @@ function toggleHide(p=getLocalPlayer()){
 }
 
 function useSkill(n,playerIdx=null){
+  // La habilidad de la oreja también despliega la imagen y las letras en móvil.
+  if(n===3)revealMobileWordPanel();
   if(G&&G.netRole==='guest'){
     if(n===3){speakWord((G.vs&&G.players&&G.players[1]&&G.players[1].word)?G.players[1].word:G.w,true);return}
     if(typeof NET!=='undefined')NET.send({t:'sk',n});

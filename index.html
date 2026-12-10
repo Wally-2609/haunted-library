@@ -671,6 +671,13 @@ canvas{
 .smBar{height:3px;width:100%;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden}
 .smFill{height:100%;width:100%;background:linear-gradient(90deg,#f5c542,#ffe79c);transition:width .08s linear}
 .skillsMini.p2 .smFill{background:linear-gradient(90deg,#3cc6ee,#9ef2ff)}
+/* Iconos de habilidades visibles en PC y tablet: los SVG se dibujan como trazos, no como siluetas negras. */
+.skillsMini .smIcon{display:flex;align-items:center;justify-content:center;align-self:center;width:44px;height:44px;margin:2px auto 3px;color:#ffe39a;pointer-events:none}
+.skillsMini .smIcon svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.skillsMini.p2 .smIcon{color:#9deeff}
+.skillsMini .smBtn{align-items:stretch}
+.skillsMini .smBtn:hover:not(:disabled) .smIcon{filter:drop-shadow(0 0 4px currentColor)}
+.skillsMini .smBtn:disabled .smIcon{opacity:.58}
 .ctrlBox.p2{border-color:rgba(88,225,255,.32)}
 .ctrlHead{display:flex;align-items:center;justify-content:space-between;gap:5px;font-weight:bold;font-size:11.5px;color:var(--ac2)}
 .ctrlBox.p2 .ctrlHead{color:#8ceeff}
@@ -702,7 +709,7 @@ canvas{
 #btnSpeak2{width:auto;padding:0 8px;gap:4px;font-size:12px;font-family:inherit;font-weight:bold}
 
 /* Modo inmersivo para teléfonos y tablets: tablero a pantalla completa y controles flotantes. */
-@media (max-width: 899px), (pointer: coarse){
+@media (max-width: 1100px), (pointer: coarse){
   body.mobileGame,body.mobileGame html{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#05030a}
   body.mobileGame #app{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;margin:0;padding:0;gap:0;overflow:hidden}
   body.mobileGame #mainArea{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;margin:0;padding:0;display:block;overflow:hidden;z-index:1}
@@ -738,7 +745,7 @@ canvas{
   body.mobileGame .mobileActiveSkills .smBar{height:3px;background:rgba(255,255,255,.2)}
   body.mobileGame .mobileActiveSkills .smFill{background:linear-gradient(90deg,#f5c542,#fff0a8)}
 }
-@media (max-width: 899px) and (orientation: portrait){
+@media (max-width: 1100px) and (orientation: portrait){
   body.mobileGame .mobileActiveSkills{width:min(43vw,190px);grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;right:max(8px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px))}
   body.mobileGame .mobileActiveSkills .smBtn{min-height:39px;padding:4px 5px}
   body.mobileGame #padWrap{left:max(8px,env(safe-area-inset-left,0px));bottom:max(10px,env(safe-area-inset-bottom,0px))}
@@ -748,6 +755,724 @@ canvas{
   body.mobileGame .mobileActiveSkills .smBtn{min-height:36px;padding:3px 6px}
   body.mobileGame .mobileActiveSkills{gap:4px}
   body.mobileGame #tools .ib{width:27px;height:26px;min-width:27px}
+}
+
+
+
+/* Corrección responsive: el modo móvil también se aplica al menú inicial.
+   Antes solo se activaba durante una partida y los paneles laterales reducían
+   la altura del escenario, dejando el menú recortado en teléfonos/tablets. */
+body.mobileDevice:not(.mobileGame) #app{
+  position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;
+  margin:0;padding:0;gap:0;overflow:hidden;display:flex;flex-direction:column;
+}
+body.mobileDevice:not(.mobileGame) #topbar{display:none!important}
+body.mobileDevice:not(.mobileGame) #mainArea{
+  position:relative;inset:auto;flex:1 1 auto;min-width:0;min-height:0;
+  width:100%;height:100%;max-width:none;margin:0;padding:0;
+  display:block;overflow:hidden;
+}
+body.mobileDevice:not(.mobileGame) #hud,
+body.mobileDevice:not(.mobileGame) #skillPanel,
+body.mobileDevice:not(.mobileGame) #bottomHud,
+body.mobileDevice:not(.mobileGame) #padWrap{display:none!important}
+body.mobileDevice:not(.mobileGame) .stage{
+  position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:#05030a;
+}
+body.mobileDevice:not(.mobileGame) #cv{max-width:100%;max-height:100%;border:0;border-radius:0;box-shadow:none}
+body.mobileDevice:not(.mobileGame) .overlay{
+  position:absolute;inset:0;width:100%;height:100%;max-height:100%;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  gap:8px;padding:max(12px,env(safe-area-inset-top,0px)) 10px max(16px,env(safe-area-inset-bottom,0px));
+  border-radius:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;
+}
+body.mobileDevice:not(.mobileGame) .overlay>*{flex:0 0 auto}
+body.mobileDevice:not(.mobileGame) #ov h1{font-size:clamp(20px,4.4vw,26px);line-height:1.15}
+body.mobileDevice:not(.mobileGame) #ov>p{font-size:13px;line-height:1.35;margin:0 0 2px}
+body.mobileDevice:not(.mobileGame) #ov .card{width:100%;max-width:560px;padding:9px 10px;gap:7px}
+body.mobileDevice:not(.mobileGame) #ov .cardLabel{font-size:10px}
+body.mobileDevice:not(.mobileGame) #ov .row{gap:5px}
+body.mobileDevice:not(.mobileGame) #ov .b{min-height:36px;padding:6px 9px;font-size:12px}
+body.mobileDevice:not(.mobileGame) #ov .b.go{min-height:42px;font-size:15px}
+body.mobileDevice:not(.mobileGame) #ov .nameInput{font-size:16px;min-height:38px}
+body.mobileDevice:not(.mobileGame) #ov .recordBox{font-size:11px;padding:6px 8px}
+body.mobileDevice:not(.mobileGame) #ov .actRow{gap:6px}
+body.mobileDevice:not(.mobileGame) #coopOv,
+body.mobileDevice:not(.mobileGame) #keysOv,
+body.mobileDevice:not(.mobileGame) #dictOv,
+body.mobileDevice:not(.mobileGame) #scoresOv{touch-action:pan-y}
+@media (max-height:520px){
+  body.mobileDevice:not(.mobileGame) .overlay{gap:5px;padding-top:6px;padding-bottom:8px}
+  body.mobileDevice:not(.mobileGame) #ov h1{font-size:19px}
+  body.mobileDevice:not(.mobileGame) #ov>p{font-size:11px}
+  body.mobileDevice:not(.mobileGame) #ov .card{padding:6px 8px;gap:5px}
+  body.mobileDevice:not(.mobileGame) #ov .b{min-height:31px;padding:4px 7px;font-size:11px}
+}
+
+
+
+/* Controles táctiles compactos: seis botones circulares con iconos, sin teclas ni etiquetas. */
+body.mobileGame .mobileActiveSkills{
+  position:absolute;z-index:7;right:max(10px,env(safe-area-inset-right,0px));
+  bottom:max(10px,env(safe-area-inset-bottom,0px));width:auto;max-width:none;
+  display:grid!important;grid-template-columns:repeat(3,clamp(44px,6.4vmin,52px));
+  grid-auto-rows:clamp(44px,6.4vmin,52px);gap:6px;padding:0;margin:0;
+  background:transparent;pointer-events:auto;
+}
+body.mobileGame .mobileActiveSkills .smBtn{
+  width:100%;height:100%;min-width:0;min-height:0;aspect-ratio:1/1;padding:0;
+  display:flex;align-items:center;justify-content:center;position:relative;
+  border-radius:50%;border:1px solid rgba(255,226,160,.58);
+  background:rgba(20,13,34,.38);color:#fff7e9;
+  box-shadow:0 3px 12px rgba(0,0,0,.3),inset 0 1px 1px rgba(255,255,255,.13);
+  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+}
+body.mobileGame .mobileActiveSkills .smBtn:disabled{opacity:.43;filter:saturate(.55)}
+body.mobileGame .mobileActiveSkills .smBtn:active,
+body.mobileGame .mobileActiveSkills .smBtn.touchPressed,
+body.mobileGame .mobileActiveSkills .smBtn.active{
+  background:rgba(245,197,66,.76);border-color:#fff0b6;color:#241832;
+}
+body.mobileGame .mobileActiveSkills .smIcon{display:flex;align-items:center;justify-content:center;width:25px;height:25px;pointer-events:none}
+body.mobileGame .mobileActiveSkills .smIcon svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+body.mobileGame .mobileActiveSkills .smTop,
+body.mobileGame .mobileActiveSkills .smKey,
+body.mobileGame .mobileActiveSkills .smTxt,
+body.mobileGame .mobileActiveSkills .smBar,
+body.mobileGame .mobileActiveSkills .miniTitle{display:none!important}
+
+/* Panel de palabra en móvil: lateral cuando hay margen; bajo las vidas en pantallas estrechas. */
+body.mobileGame #mobileWordDock{position:absolute;z-index:6;display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none}
+body.mobileGame #mobileWordToggle{
+  display:flex;align-items:center;justify-content:center;width:34px;height:23px;padding:0;
+  border-radius:8px;border:1px solid rgba(245,197,66,.48);
+  background:rgba(15,9,25,.52);color:#ffe7a2;font: bold 19px/1 Georgia,serif;
+  box-shadow:0 2px 8px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  pointer-events:auto;touch-action:manipulation;
+}
+body.mobileGame #mobileWordCard{
+  width:min(224px,58vw);padding:5px;border-radius:11px;
+  border:1px solid rgba(245,197,66,.42);background:rgba(13,8,22,.62);
+  box-shadow:0 4px 14px rgba(0,0,0,.3);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+  pointer-events:auto;
+}
+body.mobileGame #mobileWordDock.collapsed #mobileWordCard{display:none}
+body.mobileGame #buffs{left:50%;transform:translateX(-50%);justify-content:center;max-width:42%;}
+body.mobileGame #mobileWordDock.side #mobileWordToggle{display:none}
+body.mobileGame #mobileWordDock.side #mobileWordCard{width:130px;padding:6px}
+body.mobileGame #mobileWordDock.side #wordPanel{width:100%;display:flex;flex-direction:column;gap:5px}
+body.mobileGame #mobileWordDock.side #vsP2Panel{width:100%;display:flex!important;flex-direction:column;align-items:center;gap:5px}
+body.mobileGame #mobileWordDock.side #pic,
+body.mobileGame #mobileWordDock.side #pic2{width:96px;height:96px;margin:0;font-size:48px;border-width:2px;border-radius:10px}
+body.mobileGame #mobileWordDock.side #slots,
+body.mobileGame #mobileWordDock.side #slots2{width:100%;gap:2px}
+body.mobileGame #mobileWordDock.side .sl{width:16px;height:25px;flex:1 1 0;font-size:14px;border-width:1px;border-radius:4px}
+body.mobileGame #mobileWordDock #vsP1Head,
+body.mobileGame #mobileWordDock #picTools,
+body.mobileGame #mobileWordDock #picTools2{display:none!important}
+body.mobileGame #mobileWordDock.compact #wordPanel,
+body.mobileGame #mobileWordDock.compact #vsP2Panel{
+  width:100%;display:grid!important;grid-template-columns:72px minmax(0,1fr);
+  grid-template-rows:auto 1fr;align-items:center;justify-items:center;gap:4px 7px;
+}
+body.mobileGame #mobileWordDock.compact #pic,
+body.mobileGame #mobileWordDock.compact #pic2{
+  grid-column:1;grid-row:1 / span 2;width:72px;height:72px;margin:0;
+  border-width:2px;border-radius:9px;font-size:36px;padding:3px;
+}
+body.mobileGame #mobileWordDock.compact #slots,
+body.mobileGame #mobileWordDock.compact #slots2{
+  grid-column:2;grid-row:1 / span 2;align-self:center;justify-content:center;
+  width:100%;gap:2px;flex-wrap:nowrap;
+}
+body.mobileGame #mobileWordDock.compact .sl{width:clamp(14px,4.7vw,21px);height:27px;flex:1 1 0;font-size:14px;border-width:1px;border-radius:4px}
+body.mobileGame #mobileWordDock.compact #vsP2Head{display:none!important}
+body.mobileGame #mobileWordDock.compact #vsP2Panel{display:grid!important}
+@media (max-height:430px) and (orientation:landscape){
+  body.mobileGame .mobileActiveSkills{grid-template-columns:repeat(3,42px);grid-auto-rows:42px;gap:4px}
+  body.mobileGame .mobileActiveSkills .smIcon{width:22px;height:22px}
+  body.mobileGame #mobileWordDock.side #pic,
+  body.mobileGame #mobileWordDock.side #pic2{width:82px;height:82px}
+}
+
+
+/* Corrección PC: una pantalla táctil no debe mostrar el mando móvil en escritorio.
+   Los controles aparecen únicamente cuando syncMobileGameLayout activa mobileGame. */
+body:not(.mobileGame) #padWrap{display:none!important}
+body.mobileGame #padWrap{display:flex!important}
+
+
+
+/* Menú inicial horizontal para móviles: dos modos disponibles y todo visible sin scroll. */
+@media (orientation:landscape) and (max-height:640px){
+  body.mobileDevice:not(.mobileGame) #app{
+    position:fixed;inset:0;width:100vw;height:100dvh;min-height:0;
+    overflow:hidden;overscroll-behavior:none;
+  }
+  body.mobileDevice:not(.mobileGame) #mainArea,
+  body.mobileDevice:not(.mobileGame) .stage{
+    min-height:0;overflow:hidden;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu{
+    position:absolute;inset:0;width:100%;height:100%;max-height:100%;
+    box-sizing:border-box;justify-content:center;align-items:center;
+    gap:clamp(2px,0.8vh,5px);
+    padding:max(4px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(5px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));
+    overflow:hidden;overscroll-behavior:none;touch-action:manipulation;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu h1{
+    flex:0 0 auto;margin:0;font-size:clamp(16px,3.4vh,21px);line-height:1.05;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu>p{display:none!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card{
+    flex:0 0 auto;width:min(760px,96vw);max-width:96vw;min-width:0;
+    box-sizing:border-box;padding:clamp(4px,1vh,7px) clamp(6px,1.4vw,11px);
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:stretch;gap:clamp(3px,0.8vh,6px);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection{
+    display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection-name{
+    grid-column:1/-1;display:grid;grid-template-columns:minmax(72px,.23fr) minmax(0,.77fr);
+    align-items:center;gap:6px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .cardLabel{
+    font-size:clamp(8px,1.8vh,10px);line-height:1;letter-spacing:.35px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameRow{min-width:0;gap:1px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameInput{
+    width:100%;max-width:none;min-width:0;min-height:clamp(27px,6vh,34px);
+    height:clamp(27px,6vh,34px);box-sizing:border-box;padding:3px 8px;font-size:16px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Modo de juego"] .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Tipo de partida"] .row{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuSolo .menuSection[data-section="Modo de juego"]{grid-column:1/-1}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Modo de juego"],
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Tipo de partida"]{grid-column:span 1}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Largo de palabra"]{grid-column:1}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Ayuda visual"]{grid-column:2}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Velocidad del fantasma"]{grid-column:1/-1}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Largo de palabra"] .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Ayuda visual"] .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Velocidad del fantasma"] .row{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Ayuda visual"] .row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b{
+    min-width:0;min-height:clamp(25px,5.8vh,32px);height:auto;
+    padding:3px 5px;font-size:clamp(9px,2vh,11px);line-height:1.05;
+    border-width:1px;border-radius:7px;white-space:normal;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b.go{
+    min-height:clamp(28px,6.4vh,36px);font-size:clamp(11px,2.4vh,14px);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .recordBox{display:none!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow{
+    flex:0 0 auto;width:min(760px,96vw);max-width:96vw;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow .b{
+    min-width:0;min-height:clamp(27px,6vh,34px);padding:3px 4px;
+    font-size:clamp(9px,1.9vh,11px);white-space:nowrap;
+  }
+}
+
+/* En altura muy reducida, compactar aún más sin introducir desplazamiento. */
+@media (orientation:landscape) and (max-height:380px){
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu{gap:2px;padding-top:3px;padding-bottom:3px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu h1{font-size:15px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card{padding:3px 6px;gap:2px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection{gap:1px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b{min-height:23px;padding:2px 4px;font-size:9px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b.go{min-height:26px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameInput{height:25px;min-height:25px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow .b{min-height:24px}
+}
+
+
+
+/* Rediseño del menú móvil horizontal: ocupa el alto útil y distribuye los ajustes
+   en una cuadrícula amplia, evitando que queden comprimidos en una franja central. */
+@media (orientation:landscape) and (max-height:640px){
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu{
+    box-sizing:border-box;
+    align-items:stretch;
+    justify-content:space-between;
+    gap:clamp(7px,1.8vh,12px);
+    padding:max(9px,env(safe-area-inset-top,0px))
+            max(12px,env(safe-area-inset-right,0px))
+            max(10px,env(safe-area-inset-bottom,0px))
+            max(12px,env(safe-area-inset-left,0px));
+    overflow:hidden;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu h1{
+    flex:0 0 auto;
+    width:100%;
+    margin:0;
+    text-align:center;
+    font-size:clamp(20px,5.2vh,29px);
+    line-height:1.08;
+    letter-spacing:.2px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu>p{display:none!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card{
+    flex:1 1 0;
+    min-height:0;
+    width:100%;
+    max-width:none;
+    box-sizing:border-box;
+    padding:clamp(8px,2.2vh,15px) clamp(9px,2vw,18px);
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-rows:minmax(0,auto) minmax(0,1fr) auto;
+    align-content:stretch;
+    align-items:stretch;
+    gap:clamp(7px,1.7vh,12px);
+    border-radius:16px;
+    background:linear-gradient(145deg,rgba(42,27,66,.97),rgba(19,12,34,.97));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 8px 24px rgba(0,0,0,.36);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection{
+    min-width:0;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:clamp(4px,.9vh,7px);
+    padding:clamp(5px,1.1vh,9px);
+    border:1px solid rgba(245,197,66,.19);
+    border-radius:11px;
+    background:rgba(10,6,20,.22);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection-name{
+    grid-column:1;
+    grid-row:1;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    gap:5px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Modo de juego"]{
+    grid-column:2/4;
+    grid-row:1;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .cardLabel{
+    font-size:clamp(10px,2.2vh,13px);
+    line-height:1.05;
+    letter-spacing:.55px;
+    text-align:center;
+    font-weight:700;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameRow{width:100%;min-width:0;gap:2px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameInput{
+    width:100%;max-width:none;min-width:0;
+    height:clamp(38px,8vh,48px);min-height:clamp(38px,8vh,48px);
+    box-sizing:border-box;padding:5px 10px;font-size:16px;text-align:center;
+    border-radius:10px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Modo de juego"] .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Tipo de partida"] .row{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:clamp(6px,1.2vw,10px);
+    width:100%;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuSolo .menuSection[data-section="Largo de palabra"]{grid-column:1;grid-row:2}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuSolo .menuSection[data-section="Ayuda visual"]{grid-column:2;grid-row:2}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuSolo .menuSection[data-section="Velocidad del fantasma"]{grid-column:3;grid-row:2}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Tipo de partida"]{grid-column:1;grid-row:2}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Largo de palabra"]{grid-column:2;grid-row:2}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Ayuda visual"]{grid-column:3;grid-row:2}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Velocidad del fantasma"]{grid-column:1/-1;grid-row:3}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Largo de palabra"] .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Ayuda visual"] .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Velocidad del fantasma"] .row{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:clamp(4px,.8vw,7px);
+    width:100%;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Ayuda visual"] .row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Velocidad del fantasma"] .row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b{
+    width:100%;min-width:0;
+    min-height:clamp(36px,8vh,48px);
+    height:100%;
+    box-sizing:border-box;
+    padding:clamp(5px,1.1vh,9px) clamp(5px,1vw,10px);
+    font-size:clamp(11px,2.5vh,15px);
+    line-height:1.1;
+    border-width:1.5px;
+    border-radius:10px;
+    white-space:normal;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b.go{
+    min-height:clamp(42px,9vh,54px);
+    font-size:clamp(14px,3vh,18px);
+    font-weight:800;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .recordBox{display:none!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow{
+    flex:0 0 auto;
+    width:100%;max-width:none;
+    display:grid;
+    grid-template-columns:1.25fr repeat(3,minmax(0,1fr));
+    gap:clamp(6px,1.2vw,10px);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow .b{
+    width:100%;min-width:0;
+    min-height:clamp(38px,8vh,48px);
+    padding:5px 7px;
+    font-size:clamp(10px,2.2vh,14px);
+    white-space:normal;
+  }
+}
+
+@media (orientation:landscape) and (max-height:390px){
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu{gap:5px;padding-top:5px;padding-bottom:5px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu h1{font-size:clamp(17px,4.5vh,20px)}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card{padding:5px 7px;gap:5px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection{padding:4px;gap:3px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .cardLabel{font-size:9px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b{min-height:31px;font-size:10px;padding:3px 4px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b.go{min-height:34px;font-size:12px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameInput{height:32px;min-height:32px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow .b{min-height:32px}
+}
+
+
+/* Prioridad explícita para que la cuadrícula no sea sobrescrita por reglas anteriores. */
+@media (orientation:landscape) and (max-height:640px){
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuSolo .menuSection[data-section="Modo de juego"]{grid-column:2/4;grid-row:1}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Modo de juego"]{grid-column:2/4;grid-row:1}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Tipo de partida"]{grid-column:1;grid-row:2}
+}
+
+
+/* Menu horizontal móvil v2: panel único, opciones compactas y jerarquía clara. */
+@media (orientation:landscape) and (max-height:640px){
+  body.mobileDevice:not(.mobileGame) #app{
+    position:fixed;inset:0;width:100vw;height:100dvh;min-height:0;
+    overflow:hidden;overscroll-behavior:none;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu{
+    position:absolute;inset:0;width:100%;height:100%;max-height:100%;
+    box-sizing:border-box;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    gap:clamp(7px,2vh,12px);
+    padding:max(7px,env(safe-area-inset-top,0px))
+            max(12px,env(safe-area-inset-right,0px))
+            max(7px,env(safe-area-inset-bottom,0px))
+            max(12px,env(safe-area-inset-left,0px));
+    overflow:hidden;overscroll-behavior:none;touch-action:manipulation;
+    background:
+      radial-gradient(ellipse at 50% 0%,rgba(86,54,112,.22),transparent 56%),
+      linear-gradient(160deg,rgba(9,5,18,.96),rgba(17,9,29,.98));
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu h1{
+    flex:0 0 auto;width:100%;margin:0;text-align:center;
+    color:#ffe18a;text-shadow:0 2px 12px rgba(245,197,66,.32);
+    font-size:clamp(19px,4.8vh,27px);line-height:1.05;letter-spacing:.2px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu>p,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .recordBox{display:none!important}
+
+  /* Un solo contenedor: no crea tres tarjetas vacías de gran altura. */
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card{
+    flex:0 0 auto;width:min(1000px,96vw);max-width:96vw;min-width:0;
+    box-sizing:border-box;display:grid;align-items:stretch;align-content:center;
+    grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto;
+    gap:0;padding:clamp(9px,2.3vh,15px) clamp(8px,1.5vw,16px);
+    border:1px solid rgba(245,197,66,.38);border-radius:16px;
+    background:linear-gradient(135deg,rgba(43,27,66,.96),rgba(20,12,34,.97));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 8px 26px rgba(0,0,0,.42);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection{
+    min-width:0;min-height:0;display:flex;flex-direction:column;
+    align-items:stretch;justify-content:center;gap:clamp(6px,1.5vh,10px);
+    padding:clamp(7px,1.6vh,11px) clamp(7px,1vw,12px);
+    border:0;border-radius:0;background:transparent;box-shadow:none;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection-name{
+    grid-column:1;grid-row:1;align-items:stretch;
+    border-right:1px solid rgba(245,197,66,.2);
+    border-bottom:1px solid rgba(245,197,66,.2);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Modo de juego"]{
+    grid-column:2/-1;grid-row:1;
+    border-bottom:1px solid rgba(245,197,66,.2);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .cardLabel{
+    display:block;margin:0;text-align:center;
+    color:#d9c6ec;font-size:clamp(9px,2.1vh,12px);
+    font-weight:800;line-height:1.05;letter-spacing:.65px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameRow{width:100%;min-width:0;gap:0}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameInput{
+    width:100%;max-width:none;min-width:0;height:clamp(37px,9vh,48px);
+    min-height:clamp(37px,9vh,48px);box-sizing:border-box;
+    padding:5px 10px;text-align:center;font-size:16px;border-radius:10px;
+    border:2px solid rgba(245,197,66,.64);background:rgba(8,5,16,.72);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Modo de juego"] .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Tipo de partida"] .row{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(6px,1.2vw,11px);width:100%;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Largo de palabra"] .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Velocidad del fantasma"] .row{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,.8vw,8px);width:100%;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Ayuda visual"] .row{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(5px,.8vw,8px);width:100%;
+  }
+
+  /* Solo: tres grupos en una misma línea. */
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuSolo .menuSection[data-section="Largo de palabra"]{
+    grid-column:1;grid-row:2;border-right:1px solid rgba(245,197,66,.2);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuSolo .menuSection[data-section="Ayuda visual"]{
+    grid-column:2;grid-row:2;border-right:1px solid rgba(245,197,66,.2);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuSolo .menuSection[data-section="Velocidad del fantasma"]{
+    grid-column:3;grid-row:2;
+  }
+
+  /* Online: suma tipo de partida y distribuye los cuatro grupos sin crear otra fila vacía. */
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .card{
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Modo de juego"]{grid-column:2/-1}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Tipo de partida"]{
+    grid-column:1;grid-row:2;border-right:1px solid rgba(245,197,66,.2);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Largo de palabra"]{
+    grid-column:2;grid-row:2;border-right:1px solid rgba(245,197,66,.2);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Ayuda visual"]{
+    grid-column:3;grid-row:2;border-right:1px solid rgba(245,197,66,.2);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu.mobileMenuOnline .menuSection[data-section="Velocidad del fantasma"]{grid-column:4;grid-row:2}
+
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b{
+    width:100%;min-width:0;min-height:clamp(36px,8.5vh,46px);height:auto;
+    box-sizing:border-box;padding:6px clamp(4px,.8vw,9px);
+    border:1.5px solid rgba(245,197,66,.66);border-radius:10px;
+    background:linear-gradient(180deg,rgba(22,13,36,.92),rgba(12,7,22,.95));
+    color:#f2e8d4;font-size:clamp(10px,2.15vh,13px);font-weight:700;
+    line-height:1.08;white-space:normal;overflow-wrap:anywhere;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b.on{
+    background:linear-gradient(180deg,#ffe78e,#efbd3d);color:#281a36;
+    border-color:#fff1b3;box-shadow:0 0 12px rgba(245,197,66,.18),inset 0 1px 0 #fff8d5;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b.go{
+    min-height:clamp(43px,10vh,54px);font-size:clamp(14px,3vh,18px);
+    font-weight:900;letter-spacing:.2px;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow{
+    flex:0 0 auto;width:min(1000px,96vw);max-width:96vw;
+    display:grid;grid-template-columns:1.35fr repeat(3,minmax(0,1fr));
+    gap:clamp(6px,1.2vw,11px);margin:0;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow .b{
+    min-width:0;min-height:clamp(37px,8.5vh,47px);padding:5px clamp(4px,.8vw,9px);
+    font-size:clamp(10px,2.15vh,13px);white-space:normal;
+  }
+}
+
+/* Móviles en horizontal con muy poca altura: conserva el mismo diseño, a menor escala. */
+@media (orientation:landscape) and (max-height:390px){
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu{gap:5px;padding-top:4px;padding-bottom:4px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu h1{font-size:clamp(16px,4.3vh,20px)}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card{padding:5px 7px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection{gap:4px;padding:5px 5px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .cardLabel{font-size:9px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameInput{height:32px;min-height:32px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b{min-height:30px;padding:3px 4px;font-size:9px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b.go{min-height:34px;font-size:12px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow .b{min-height:31px}
+}
+
+
+
+/* Distribución final del menú móvil horizontal basada en las referencias:
+   nombre + modo arriba; paneles laterales decorativos; ajustes centrados;
+   dificultad a todo el ancho y acciones en la franja inferior. */
+@media (orientation:landscape) and (max-height:640px){
+  body.mobileDevice:not(.mobileGame) #app{
+    position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+    min-height:0!important;padding:0!important;gap:0!important;overflow:hidden!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu{
+    position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+    max-height:100%!important;min-height:0!important;box-sizing:border-box!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    justify-content:flex-start!important;gap:4px!important;
+    padding:max(3px,env(safe-area-inset-top,0px))
+            max(10px,env(safe-area-inset-right,0px))
+            max(4px,env(safe-area-inset-bottom,0px))
+            max(10px,env(safe-area-inset-left,0px))!important;
+    overflow:hidden!important;overscroll-behavior:none!important;touch-action:manipulation;
+    background:radial-gradient(ellipse at 50% 0%,rgba(77,47,104,.2),transparent 60%),
+               linear-gradient(160deg,rgba(9,5,18,.97),rgba(17,9,29,.98));
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu h1{
+    flex:0 0 auto!important;width:100%!important;margin:0!important;
+    min-height:22px;font-size:clamp(16px,5vh,22px)!important;line-height:1.05!important;
+    text-align:center!important;color:#ffe18a;text-shadow:0 2px 10px rgba(245,197,66,.32);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu>p,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .recordBox{
+    display:none!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card{
+    flex:1 1 0!important;min-height:0!important;max-height:none!important;
+    width:100%!important;max-width:none!important;min-width:0!important;
+    box-sizing:border-box!important;padding:5px!important;margin:0!important;
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    grid-template-rows:minmax(38px,auto) minmax(0,1fr) minmax(38px,auto)!important;
+    grid-template-areas:"name mode mode" "left center right" "speed speed speed"!important;
+    gap:4px!important;align-items:stretch!important;align-content:stretch!important;
+    border:1px solid rgba(245,197,66,.38)!important;border-radius:15px!important;
+    background:linear-gradient(145deg,rgba(42,27,66,.96),rgba(19,12,34,.97))!important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 5px 18px rgba(0,0,0,.3)!important;
+    overflow:hidden!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card::before,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card::after{
+    content:"";display:block;min-width:0;min-height:0;border-radius:11px;
+    border:1px solid rgba(245,197,66,.2);
+    background:linear-gradient(155deg,rgba(24,15,40,.72),rgba(13,8,24,.55));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card::before{grid-area:left}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card::after{grid-area:right}
+
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection{
+    min-width:0!important;min-height:0!important;margin:0!important;padding:4px!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    justify-content:center!important;gap:3px!important;
+    border:0!important;border-radius:0!important;background:transparent!important;
+    box-shadow:none!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection-name{
+    grid-area:name!important;display:flex!important;flex-direction:column!important;
+    align-items:stretch!important;justify-content:center!important;gap:3px!important;
+    padding:4px 6px!important;border:1px solid rgba(245,197,66,.23)!important;
+    border-radius:11px!important;background:rgba(13,8,24,.48)!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Modo de juego"]{
+    grid-area:mode!important;display:flex!important;flex-direction:column!important;
+    align-items:stretch!important;justify-content:center!important;gap:3px!important;
+    padding:4px 6px!important;border:1px solid rgba(245,197,66,.23)!important;
+    border-radius:11px!important;background:rgba(13,8,24,.48)!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .cardLabel{
+    display:block!important;margin:0!important;text-align:center!important;
+    font-size:clamp(8px,2.15vh,10px)!important;line-height:1!important;
+    letter-spacing:.45px!important;color:#e0d0f1!important;font-weight:800!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameRow{
+    display:flex!important;width:100%!important;min-width:0!important;gap:0!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameInput{
+    width:100%!important;max-width:none!important;min-width:0!important;
+    height:clamp(27px,7.4vh,36px)!important;min-height:clamp(27px,7.4vh,36px)!important;
+    box-sizing:border-box!important;padding:3px 7px!important;font-size:clamp(14px,3.6vh,17px)!important;
+    text-align:center!important;border-radius:9px!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Modo de juego"] .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Tipo de partida"] .row{
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    width:100%!important;gap:5px!important;flex-wrap:nowrap!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .mobileLandscapeCenter{
+    grid-area:center!important;min-width:0!important;min-height:0!important;
+    padding:4px 6px!important;display:flex!important;flex-direction:column!important;
+    align-items:stretch!important;justify-content:space-evenly!important;gap:4px!important;
+    border:1px solid rgba(245,197,66,.22)!important;border-radius:11px!important;
+    background:linear-gradient(155deg,rgba(24,15,40,.82),rgba(13,8,24,.72))!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .mobileLandscapeCenter .menuSection{
+    flex:1 1 0!important;width:100%!important;justify-content:center!important;
+    padding:2px 0!important;gap:3px!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .mobileLandscapeCenter .menuSection+.menuSection{
+    border-top:1px solid rgba(245,197,66,.14)!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .mobileLandscapeCenter .row,
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Velocidad del fantasma"] .row{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    width:100%!important;gap:4px!important;flex-wrap:nowrap!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .mobileLandscapeCenter .menuSection[data-section="Ayuda visual"] .row{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Velocidad del fantasma"]{
+    grid-area:speed!important;display:flex!important;flex-direction:column!important;
+    justify-content:center!important;gap:2px!important;padding:3px 6px!important;
+    border:1px solid rgba(245,197,66,.2)!important;border-radius:10px!important;
+    background:rgba(13,8,24,.35)!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Velocidad del fantasma"] .b{
+    min-height:clamp(27px,7vh,35px)!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b{
+    width:100%!important;min-width:0!important;min-height:clamp(26px,6.8vh,35px)!important;
+    height:auto!important;box-sizing:border-box!important;padding:3px 4px!important;
+    border:1px solid rgba(245,197,66,.72)!important;border-radius:9px!important;
+    background:linear-gradient(180deg,rgba(22,13,36,.96),rgba(12,7,22,.98))!important;
+    color:#f5eddc!important;font-size:clamp(9px,2.2vh,11px)!important;
+    font-weight:700!important;line-height:1.05!important;white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b.on{
+    background:linear-gradient(180deg,#ffe78e,#efbd3d)!important;color:#281a36!important;
+    border-color:#fff1b3!important;box-shadow:0 0 8px rgba(245,197,66,.2),inset 0 1px 0 #fff8d5!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow{
+    flex:0 0 auto!important;width:100%!important;max-width:none!important;min-width:0!important;
+    display:grid!important;grid-template-columns:1.3fr repeat(3,minmax(0,1fr))!important;
+    gap:5px!important;margin:0!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow .b{
+    min-width:0!important;min-height:clamp(29px,7.7vh,38px)!important;
+    padding:3px 4px!important;font-size:clamp(9px,2.25vh,11px)!important;
+    white-space:nowrap!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow .b.go{
+    min-height:clamp(31px,8.2vh,41px)!important;font-size:clamp(11px,2.8vh,14px)!important;
+  }
+}
+
+@media (orientation:landscape) and (max-height:390px){
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu{gap:3px!important;padding-top:2px!important;padding-bottom:3px!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu h1{font-size:clamp(15px,4.4vh,18px)!important;min-height:18px}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .card{
+    grid-template-rows:minmax(32px,auto) minmax(0,1fr) minmax(32px,auto)!important;
+    padding:3px!important;gap:3px!important;
+  }
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection{padding:2px!important;gap:2px!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .cardLabel{font-size:8px!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .b{min-height:24px!important;font-size:8.5px!important;padding:2px 3px!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .nameInput{height:25px!important;min-height:25px!important;font-size:14px!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .menuSection[data-section="Velocidad del fantasma"] .b{min-height:24px!important}
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .actRow .b{min-height:26px!important}
+}
+
+
+/* Ajuste: tipo de partida tiene dos opciones, no tres columnas. */
+@media (orientation:landscape) and (max-height:640px){
+  body.mobileDevice:not(.mobileGame) #ov.mobileLandscapeMenu .mobileLandscapeCenter .menuSection[data-section="Tipo de partida"] .row{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  }
 }
 
 </style></head><body>
@@ -782,6 +1507,10 @@ canvas{
     <div class="stage" id="stage">
       <canvas id="cv" width="608" height="416"></canvas>
       <div id="buffs"></div>
+      <div id="mobileWordDock" class="compact" style="display:none">
+        <button id="mobileWordToggle" type="button" aria-label="Ocultar imagen y letras" aria-expanded="true">⌃</button>
+        <div id="mobileWordCard"></div>
+      </div>
       <div id="ov" class="overlay"></div>
       <div id="pauseOv" class="overlay">
         <h2>⏸️ Juego en pausa</h2>
@@ -1326,6 +2055,9 @@ const COOP_PUZZLES=[
 ];
 const hintMaxFor=wLen=>(wLen>=6?2:1);
 let G=null,dirSet=new Set(),dirSetP2=new Set(),touchVec=null,menuTimer=0,capturingAction=null;
+// Datos del último menú para poder reconstruirlo al cambiar entre móvil/PC
+// u orientación vertical/horizontal sin recargar la página.
+let lastMenuTitle='',lastMenuTxt='',lastMenuViewportKey='';
 function makePlayer(id,name,x,y){
   return{
     id,name:name||(id===0?'Jugador 1':'Jugador 2'),col:id===0?'#f5c542':'#58e1ff',
@@ -1504,11 +2236,78 @@ function buildRoomVisuals(){
 }
 
 // === Escalado HiDPI y Pantalla Completa ===
+function isMobileGameViewport(){
+  // No activar la interfaz móvil en PCs táctiles o laptops convertibles.
+  // El ancho de viewport es el criterio principal; pointer:coarse solo
+  // amplía el soporte para tablets en orientación horizontal.
+  const width=Number(window.innerWidth||document.documentElement.clientWidth||0);
+  const narrowViewport=width>0&&width<=899;
+  const coarsePointer=Boolean(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches);
+  const tabletViewport=width>899&&width<=1100&&coarsePointer;
+  return narrowViewport||tabletViewport;
+}
+
+let mobileWordExpanded=true;
+let mobileWordWasMoving=false;
+
+function restoreMobileWordContent(){
+  const card=$('mobileWordCard');
+  if(!card)return;
+  const p1=card.querySelector('#wordPanel');
+  const p2=card.querySelector('#vsP2Panel');
+  if(p1&&$('hud'))$('hud').insertBefore(p1,$('p1SkillsHud')||null);
+  if(p2&&$('skillPanel'))$('skillPanel').insertBefore(p2,$('skillPanel').firstChild);
+}
+
+function updateMobileWordDockVisibility(){
+  const dock=$('mobileWordDock'),toggle=$('mobileWordToggle');
+  if(!dock||!toggle)return;
+  const side=dock.classList.contains('side');
+  const expanded=side||mobileWordExpanded;
+  dock.classList.toggle('collapsed',!expanded);
+  toggle.textContent=expanded?'⌃':'⌄';
+  toggle.setAttribute('aria-expanded',String(expanded));
+  toggle.setAttribute('aria-label',expanded?'Ocultar imagen y letras':'Mostrar imagen y letras');
+}
+
+function updateMobileWordDockLayout(){
+  const dock=$('mobileWordDock'),stage=$('stage'),cvEl=$('cv');
+  if(!dock||!stage||!cvEl||!document.body.classList.contains('mobileGame'))return;
+  const sr=stage.getBoundingClientRect(),cr=cvEl.getBoundingClientRect();
+  const leftSpace=cr.left-sr.left;
+  const landscape=(window.innerWidth||0)>(window.innerHeight||0);
+  // En horizontal solo se usa el lateral si hay espacio real libre junto al tablero.
+  const side=landscape&&leftSpace>=145&&cr.height>=235;
+  dock.classList.toggle('side',side);
+  dock.classList.toggle('compact',!side);
+  if(side){
+    dock.style.left=Math.max(4,leftSpace-136)+'px';
+    dock.style.top='50%';
+    dock.style.bottom='auto';
+    dock.style.transform='translateY(-50%)';
+    dock.style.width='130px';
+  }else{
+    const hearts=$('hearts');
+    const hr=hearts?hearts.getBoundingClientRect():null;
+    const x=hr?Math.max(6,hr.left-sr.left):8;
+    const y=hr?Math.max(38,hr.bottom-sr.top+4):42;
+    dock.style.left=x+'px';
+    dock.style.top=y+'px';
+    dock.style.bottom='auto';
+    dock.style.transform='none';
+    dock.style.width='auto';
+  }
+  updateMobileWordDockVisibility();
+}
+
 function syncMobileGameLayout(active=Boolean(G)){
-  const app=$('app'),stage=$('stage'),pad=$('padWrap');
+  const app=$('app'),stage=$('stage'),pad=$('padWrap'),dock=$('mobileWordDock'),card=$('mobileWordCard');
   if(!app||!stage||!pad)return;
-  const mobile=Boolean(active&&window.matchMedia&&window.matchMedia('(max-width: 899px), (pointer: coarse)').matches);
-  document.body.classList.toggle('mobileGame',mobile);
+  const wasMobileGame=document.body.classList.contains('mobileGame');
+  const mobileViewport=isMobileGameViewport();
+  const mobileGame=Boolean(active&&mobileViewport);
+  document.body.classList.toggle('mobileDevice',mobileViewport);
+  document.body.classList.toggle('mobileGame',mobileGame);
 
   const p1=$('p1SkillsHud'),p2=$('p2SkillsHud');
   const restoreSkills=(box,id)=>{
@@ -1521,7 +2320,8 @@ function syncMobileGameLayout(active=Boolean(G)){
   restoreSkills(p1,'p1SkillsHud');
   restoreSkills(p2,'p2SkillsHud');
 
-  if(mobile){
+  if(mobileGame){
+    if(!wasMobileGame){mobileWordExpanded=true;mobileWordWasMoving=false;}
     if(pad.parentElement!==stage)stage.appendChild(pad);
     const localId=(typeof getLocalPlayerIdx==='function')?getLocalPlayerIdx():0;
     const activeSkills=localId===1?p2:p1;
@@ -1532,10 +2332,41 @@ function syncMobileGameLayout(active=Boolean(G)){
       activeSkills.style.display='grid';
       stage.appendChild(activeSkills);
     }
+    if(dock&&card){
+      const source=(G&&G.vs&&localId===1)?$('vsP2Panel'):$('wordPanel');
+      if(source&&source.parentElement!==card)card.appendChild(source);
+      dock.style.display='flex';
+      updateMobileWordDockLayout();
+    }
   }else{
     if(pad.parentElement!==app)app.appendChild(pad);
+    restoreMobileWordContent();
+    if(dock)dock.style.display='none';
   }
   if(typeof resizeCanvas==='function')resizeCanvas();
+}
+
+const mobileWordToggle=$('mobileWordToggle');
+if(mobileWordToggle){
+  mobileWordToggle.addEventListener('click',e=>{
+    e.preventDefault();
+    mobileWordExpanded=!mobileWordExpanded;
+    updateMobileWordDockVisibility();
+  });
+}
+
+function syncMobileWordPanelMotion(){
+  if(!document.body.classList.contains('mobileGame'))return;
+  const dock=$('mobileWordDock');
+  if(!dock||dock.classList.contains('side'))return;
+  const player=typeof getLocalPlayer==='function'?getLocalPlayer():null;
+  const moving=Boolean(player&&player.moving)||Boolean(touchVec)||Boolean((typeof dirSet!=='undefined'&&dirSet.size)||(typeof dirSetP2!=='undefined'&&dirSetP2.size));
+  // Se pliega una sola vez al comenzar el desplazamiento; el jugador puede abrirlo manualmente.
+  if(moving&&!mobileWordWasMoving){
+    mobileWordExpanded=false;
+    updateMobileWordDockVisibility();
+  }
+  mobileWordWasMoving=moving;
 }
 
 function resizeCanvas(){
@@ -1553,12 +2384,40 @@ function resizeCanvas(){
   const bw=Math.max(LOGICAL_W,Math.round(cw*dpr));
   const bh=Math.max(LOGICAL_H,Math.round(ch*dpr));
   if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh}
+  if(typeof updateMobileWordDockLayout==='function')updateMobileWordDockLayout();
 }
 if(typeof ResizeObserver!=='undefined'){
   new ResizeObserver(resizeCanvas).observe($('stage'));
 }
-addEventListener('resize',()=>{if(G)syncMobileGameLayout(true);resizeCanvas()});
-addEventListener('orientationchange',()=>{if(G)syncMobileGameLayout(true);resizeCanvas()});
+function currentMenuViewportKey(){
+  const mobile=isMobileGameViewport();
+  const landscape=(window.innerWidth||0)>(window.innerHeight||0);
+  return `${mobile?'mobile':'desktop'}:${landscape?'landscape':'portrait'}:${playMode}`;
+}
+function refreshOpenMenuForViewport(){
+  const ov=$('ov');
+  if(!ov||ov.style.display==='none'||!lastMenuTitle)return;
+  // No reconstruir el menú detrás de un diálogo activo: se conserva el
+  // formulario de sala/controles y se actualiza al cerrar ese diálogo.
+  for(const id of ['coopOv','keysOv','dictOv','scoresOv']){
+    const panel=$(id);
+    if(panel&&panel.style.display&&panel.style.display!=='none')return;
+  }
+  const nextKey=currentMenuViewportKey();
+  // Solo reconstruir al cambiar de categoría responsive; no al modificar
+  // unos pocos píxeles ni al abrir/cerrar el teclado virtual.
+  if(nextKey!==lastMenuViewportKey)menu(lastMenuTitle,lastMenuTxt);
+}
+function handleViewportChange(){
+  refreshOpenMenuForViewport();
+  const ov=$('ov');
+  const menuOpen=Boolean(ov&&ov.style.display&&ov.style.display!=='none');
+  syncMobileGameLayout(Boolean(G)&&!menuOpen);
+  resizeCanvas();
+}
+addEventListener('resize',handleViewportChange,{passive:true});
+addEventListener('orientationchange',handleViewportChange,{passive:true});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',refreshOpenMenuForViewport,{passive:true});
 document.addEventListener('fullscreenchange',()=>{
   $('btnFull').textContent=document.fullscreenElement?'🗗':'⛶';
   resizeCanvas();
@@ -1980,6 +2839,13 @@ function clearTimers(){
 }
 
 function menu(title,txt){
+  lastMenuTitle=title;lastMenuTxt=txt;
+  const mobileMenuViewport=isMobileGameViewport();
+  const compactLandscapeMenu=mobileMenuViewport&&(window.innerWidth||0)>(window.innerHeight||0);
+  // En móviles solo se ofrecen partida individual o multijugador por Internet.
+  // Si quedó seleccionado el modo local desde una sesión de escritorio, volver a Solo.
+  if(mobileMenuViewport&&playMode==='local')playMode='solo';
+  lastMenuViewportKey=currentMenuViewportKey();
   clearTimers();
   capturingAction=null;
   $('pauseOv').style.display='none';
@@ -1991,6 +2857,9 @@ function menu(title,txt){
   renderHearts(playMode==='solo'?3:4);
   updateBestStat();
   const ov=$('ov');
+  ov.classList.toggle('mobileLandscapeMenu',compactLandscapeMenu);
+  ov.classList.toggle('mobileMenuOnline',mobileMenuViewport&&playMode==='online');
+  ov.classList.toggle('mobileMenuSolo',mobileMenuViewport&&playMode!=='online');
   ov.style.display='flex';
   ov.innerHTML='';
 
@@ -2016,9 +2885,12 @@ function menu(title,txt){
     }
   });
   nameRow.append(nameIn,nameErr);
-  card.append(nameLbl,nameRow);
+  const nameSection=document.createElement('div');nameSection.className='menuSection menuSection-name';
+  nameSection.append(nameLbl,nameRow);
+  card.appendChild(nameSection);
 
   const makeSection=(labelTxt,items,small=false)=>{
+    const section=document.createElement('div');section.className='menuSection';section.dataset.section=labelTxt;
     const lbl=document.createElement('div');lbl.className='cardLabel';lbl.textContent=labelTxt;
     const row=document.createElement('div');row.className='row';
     items.forEach(({label,active,onClick,tip})=>{
@@ -2029,14 +2901,16 @@ function menu(title,txt){
       b.addEventListener('click',()=>{hideTip();onClick();menu(title,txt)});
       row.appendChild(b);
     });
-    card.appendChild(lbl);card.appendChild(row);
+    section.append(lbl,row);
+    card.appendChild(section);
   };
 
-  makeSection('Modo de juego',[
+  const modeItems=[
     {label:'👤 1 Jugador',active:playMode==='solo',onClick:()=>{playMode='solo'},tip:'Jugás solo contra el fantasma: recuperá letras, usá poderes y completá palabras.'},
-    {label:'👥 2 Jugadores Local',active:playMode==='local',onClick:()=>{playMode='local'},tip:'Dos jugadores en la misma pantalla (teclado o joysticks independientes) en modo Coop o VS.'},
+    ...(!mobileMenuViewport?[{label:'👥 2 Jugadores Local',active:playMode==='local',onClick:()=>{playMode='local'},tip:'Dos jugadores en la misma pantalla (teclado o joysticks independientes) en modo Coop o VS.'}]:[]),
     {label:'🌐 2 Jugadores En Línea',active:playMode==='online',onClick:()=>{playMode='online'},tip:'Creá una sala privada con código y clave o unite a distancia en modo Cooperativo o Versus.'}
-  ],true);
+  ];
+  makeSection('Modo de juego',modeItems,true);
 
   if(playMode==='local'||playMode==='online'){
     makeSection('Tipo de partida',[
@@ -2075,6 +2949,23 @@ function menu(title,txt){
     active:diffKey===k,
     onClick:()=>{diffKey=k;save.diff=k;persist()}
   })));
+
+  // En el menú horizontal móvil, agrupar las opciones de configuración
+  // en un único panel central. Los laterales quedan como paneles visuales,
+  // tal como en la distribución de referencia del usuario.
+  if(compactLandscapeMenu){
+    const center=document.createElement('div');
+    center.className='mobileLandscapeCenter';
+    const centerSections=playMode==='online'
+      ? ['Tipo de partida','Largo de palabra','Ayuda visual']
+      : ['Largo de palabra','Ayuda visual'];
+    centerSections.forEach(label=>{
+      const section=[...card.querySelectorAll('.menuSection')]
+        .find(el=>el.dataset.section===label);
+      if(section)center.appendChild(section);
+    });
+    card.appendChild(center);
+  }
 
   const foundWords=Object.keys(save.dict||{}).length;
   const rec=document.createElement('div');rec.className='recordBox';
@@ -2115,7 +3006,7 @@ function menu(title,txt){
     start();
   };
 
-  const actRow=document.createElement('div');actRow.className='row';
+  const actRow=document.createElement('div');actRow.className='row actRow';
   const go=document.createElement('button');go.type='button';go.className='b go';
   go.textContent=playMode==='online'?'🌐 Sala Online':'¡Jugar!';
   go.addEventListener('click',tryStartFromMenu);
@@ -2147,6 +3038,7 @@ function closeControls(){
   capturingAction=null;
   $('keysOv').style.display='none';
   updateSkillBar();
+  refreshOpenMenuForViewport();
 }
 
 let dictFilter='found';
@@ -2162,6 +3054,7 @@ function openDictionary(){
 
 function closeDictionary(){
   $('dictOv').style.display='none';
+  refreshOpenMenuForViewport();
 }
 
 function renderDictionaryOverlay(){
@@ -2273,6 +3166,7 @@ function openScores(){
 
 function closeScores(){
   $('scoresOv').style.display='none';
+  refreshOpenMenuForViewport();
 }
 
 function renderScoresOverlay(){
@@ -3081,15 +3975,25 @@ function miniKeyFor(pid,n){
   return formatKey(km['skill'+n]);
 }
 
+const MOBILE_SKILL_ICONS={
+  1:{label:'Soltar letra',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 12V5.4a1.7 1.7 0 0 1 3.4 0V11 4.2a1.7 1.7 0 0 1 3.4 0V11 6.1a1.7 1.7 0 0 1 3.4 0v6.1-2a1.7 1.7 0 0 1 3.4 0v3.5c0 4.2-2.8 7.1-6.8 7.1h-2.1c-2.5 0-4.2-1.1-5.4-3.2l-3-5a1.8 1.8 0 0 1 3-2l1.9 2.1"/></svg>'},
+  2:{label:'Esquivar',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2.1"/><path d="m12.5 8-3.4 3.1-4.4-.7M12.5 8l3.7 2.4 3.3-2.1M12.5 8l-1.1 5.1 3.2 2.1 3.8 4.2M11.4 13.1l-4 4.1-3.2.2"/></svg>'},
+  3:{label:'Oír palabra',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.1 9.3a5.9 5.9 0 1 1 11.8 0c0 2.4-.9 3.5-2.5 5.1-1.2 1.2-1.7 2-1.9 3.3-.2 1.4-1.1 2.2-2.4 2.2-1.4 0-2.3-.9-2.3-2.2 0-1.1.5-2 1.5-2.9 1.3-1.2 2.2-2.3 2.2-4.1a2 2 0 0 0-4 0"/><path d="M18.5 4.5 20 3M20.3 9h1.5"/></svg>'},
+  4:{label:'Destello',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 1.9 6.1 6.1 2.1-6.1 1.9-1.9 6.1-2.1-6.1-6.1-1.9 6.1-2.1L12 2.5Z"/><path d="m19 15 .9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9L19 15ZM5 2l.7 2.1 2.1.7-2.1.7L5 7.6l-.7-2.1-2.1-.7 2.1-.7L5 2Z"/></svg>'},
+  5:{label:'Pista',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M8.5 14.5a7 7 0 1 1 7 0c-.9.7-1.3 1.4-1.5 2.5h-4c-.2-1.1-.6-1.8-1.5-2.5Z"/><path d="M12 5v3M5.5 8l2 1M18.5 8l-2 1"/></svg>'},
+  6:{label:'Esconderse',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11Z"/><path d="M2.5 8.5 5 4h14l2.5 4.5M3 12h18M10 12v3h4v-3M7 4V2.5h10V4"/></svg>'}
+};
+
 function renderMiniSkillsHud(boxId,pid,show){
   const box=$(boxId);if(!box)return;
   box.style.display=show?'grid':'none';
   if(!show)return;
   if(!box.dataset.built){
     box.dataset.built='1';
-    box.innerHTML=`<div class="miniTitle">⚡ Habilidades</div>`+MINI_SKILL_ORDER.map(n=>
-      `<button class="smBtn" data-skill="${n}" type="button"><div class="smTop"><span class="smKey"></span><span class="smTxt"></span></div><div class="smBar"><div class="smFill"></div></div></button>`
-    ).join('');
+    box.innerHTML=`<div class="miniTitle">⚡ Habilidades</div>`+MINI_SKILL_ORDER.map(n=>{
+      const meta=MOBILE_SKILL_ICONS[n];
+      return `<button class="smBtn" data-skill="${n}" type="button" aria-label="${meta.label}" title="${meta.label}"><span class="smIcon">${meta.svg}</span><div class="smTop"><span class="smKey"></span><span class="smTxt"></span></div><div class="smBar"><div class="smFill"></div></div></button>`;
+    }).join('');
     box.querySelectorAll('.smBtn').forEach(b=>bindTouchGameButton(b,()=>useSkill(+b.dataset.skill,pid)));
   }
   const titleEl=box.querySelector('.miniTitle');
@@ -4301,6 +5205,7 @@ function loop(now){
       updateNoiseHud();
       updateBuffsHud();
     }
+    if(typeof syncMobileWordPanelMotion==='function')syncMobileWordPanelMotion();
     draw();
     return;
   }
@@ -4357,6 +5262,7 @@ function loop(now){
   }
 
   if(G.netRole==='host'&&typeof NET!=='undefined')NET.hostTick(now);
+  if(typeof syncMobileWordPanelMotion==='function')syncMobileWordPanelMotion();
   draw();
 }
 
@@ -5772,6 +6678,7 @@ function openCoopOverlay(initialTab='host',prefillCode=''){
 
 function closeCoopOverlay(){
   $('coopOv').style.display='none';
+  refreshOpenMenuForViewport();
 }
 
 function renderCoopOverlay(){

@@ -1,11 +1,26 @@
+/
+  Cache-Control: no-cache, no-store, must-revalidate
+  X-Content-Type-Options: nosniff
+
 /index.html
   Cache-Control: no-cache, no-store, must-revalidate
+  X-Content-Type-Options: nosniff
 
 /manifest.webmanifest
   Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
 
 /sw.js
   Content-Type: application/javascript; charset=utf-8
   Cache-Control: no-cache
   Service-Worker-Allowed: /
+  X-Content-Type-Options: nosniff
+
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+
+/icons/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff

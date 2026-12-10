@@ -1,7 +1,9 @@
-const CACHE_NAME = 'haunted-library-pwa-v4';
+const CACHE_NAME = 'haunted-library-pwa-v5';
 const APP_SHELL = [
+  './',
   './index.html',
   './manifest.webmanifest',
+  './vendor/peerjs.min.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-512-maskable.png',
@@ -28,12 +30,19 @@ self.addEventListener('activate', event => {
   })());
 });
 
+self.addEventListener('message', event => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
@@ -45,9 +54,9 @@ self.addEventListener('fetch', event => {
           return response;
         }
       } catch (error) {
-        // Si no hay red, intentar abrir la copia local del juego.
+        // Sin conexión: abrir la copia local en caché (incluyendo URLs con ?sala=...).
       }
-      return (await cache.match('./index.html')) || Response.error();
+      return (await cache.match('./index.html')) || (await cache.match('./')) || Response.error();
     })());
     return;
   }

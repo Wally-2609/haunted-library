@@ -1,6 +1,6 @@
-HAUNTED LIBRARY — PWA CORREGIDA
+HAUNTED LIBRARY — PWA v5 (CLOUDFLARE PAGES)
 
-IMPORTANTE: los archivos de esta carpeta deben quedar directamente en la raiz publicada de Netlify.
+IMPORTANTE: los archivos del proyecto deben quedar directamente en la raíz del repositorio/despliegue en Cloudflare Pages.
 No subas una carpeta padre que contenga otra carpeta con el proyecto.
 
 ESTRUCTURA CORRECTA:
@@ -8,33 +8,28 @@ ESTRUCTURA CORRECTA:
   manifest.webmanifest
   sw.js
   _headers
+  vendor/
+    peerjs.min.js
   icons/
     icon-192.png
     icon-512.png
     icon-512-maskable.png
     apple-touch-icon.png
 
-PUBLICACION EN NETLIFY:
-1. Descomprime el ZIP.
-2. Copia TODO lo que aparece dentro (index.html, manifest, sw.js, _headers e icons/) a la raiz del repositorio o directorio publicado.
-3. Comprueba que index.html quede al mismo nivel que manifest.webmanifest y sw.js.
-4. Publica un nuevo deploy.
-5. Abre el sitio web HTTPS primero desde Chrome/Safari para confirmar que el juego carga en el navegador.
-6. Desinstala/elimina el acceso directo PWA antiguo y vuelve a instalarlo desde la web actualizada.
+PUBLICACION EN CLOUDFLARE PAGES (https://dash.cloudflare.com/):
+1. Ingresá a Workers & Pages -> Create -> Pages.
+2. Conectá este repositorio Git (o usá Direct Upload con los archivos de la raíz).
+3. Framework preset: None · Build command: (vacío) · Build output directory: . (raíz).
+4. Verificá que _headers, manifest.webmanifest, sw.js, index.html, vendor/ e icons/ estén en la raíz publicada.
+5. Abrí el sitio HTTPS (.pages.dev o tu dominio) para confirmar que carga correctamente y se registra sw.js.
+6. Si ya tenías instalada una PWA anterior en el celular, eliminá el acceso directo viejo e instalalo de nuevo (o recargá para que sw.js v5 actualice el caché).
 
-INICIO PWA:
-- start_url: ./index.html
-- display: fullscreen
-- orientation: landscape
-- Service Worker cache v4; reemplaza automáticamente cachés anteriores.
-
-Si la página web normal también muestra solo el icono o queda en blanco, la PWA no es el origen del problema: revisa la URL publicada, el index.html desplegado y la consola del navegador.
-
-
-CAMBIOS ONLINE v4:
-- El invitado lee los controles táctiles, joystick y gamepad desde el jugador local correcto.
-- La carga de PeerJS y credenciales TURN se inicia en paralelo.
-- El canal de juego es no ordenado para priorizar estados recientes.
-- Los paquetes de movimiento llevan secuencia para descartar estados antiguos.
-- El anfitrión libera movimiento si dejan de llegar entradas.
-- El invitado confirma cuando terminó de cargar la ronda.
+OPTIMIZACIONES ONLINE Y PWA v5:
+- PeerJS 1.5.4 integrado en local (./vendor/peerjs.min.js) y cacheado por sw.js para carga instantánea sin depender de CDN externos.
+- Servidores STUN de Google + Cloudflare + fallback automático ante fallos o demoras de credenciales TURN.
+- Canal dual WebRTC: canal fiable ordenado ("ctrl") para eventos críticos, habilidades, sala e inicio; canal rápido no ordenado ("fast") para snapshots/movimiento a 20 Hz.
+- Deltas confirmados por versión (ack): si se pierde un paquete con letras, puzzles o estado VS, el anfitrión reenvía automáticamente el delta pendiente hasta recibir confirmación del invitado.
+- Barrera de inicio simultáneo (round -> round_ready -> round_go) con cuenta regresiva 3 · 2 · 1 · ¡YA! compensada por latencia RTT para anfitrión e invitado.
+- Sincronización continua de reloj (ping/pong cada 2 s) + indicador de ping en vivo en la insignia superior + buffer de interpolación para fantasma/anfitrión + predicción local de Voltereta para el invitado.
+- Búfer de entrada de 140 ms para Voltereta, sub-pasos de física para pantallas lentas/móviles, compactación sin basura en memoria y caché PWA v5 listo para enlaces ?sala=XXXX.
+- Opcional TURN propio en Cloudflare: si creás una Cloudflare Pages Function en /api/turn que devuelva un array JSON de iceServers, el juego la consultará automáticamente.

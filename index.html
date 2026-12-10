@@ -695,6 +695,16 @@ canvas{
 .skillsMini .smBtn{align-items:stretch}
 .skillsMini .smBtn:hover:not(:disabled) .smIcon{filter:drop-shadow(0 0 4px currentColor)}
 .skillsMini .smBtn:disabled .smIcon{opacity:.58}
+@media (max-height:820px){
+  body:not(.mobileGame) #hud,body:not(.mobileGame) #skillPanel{padding:6px;gap:4px}
+  body:not(.mobileGame) #wordPanel,body:not(.mobileGame) #vsP2Panel{gap:4px}
+  body:not(.mobileGame) #pic{width:132px;height:132px;padding:6px}
+  body.twoP:not(.mobileGame) #pic,body:not(.mobileGame) #pic2{width:96px;height:96px;padding:5px}
+  body:not(.mobileGame) .skillsMini{gap:3px}
+  body:not(.mobileGame) .skillsMini .smBtn{padding:3px 4px;gap:1px}
+  body:not(.mobileGame) .skillsMini .smIcon{width:20px;height:20px;margin:0 auto 1px}
+  body:not(.mobileGame) .ctrlBox{padding:5px 7px;gap:2px;font-size:10.5px;line-height:1.18}
+}
 .ctrlBox.p2{border-color:rgba(88,225,255,.32)}
 .ctrlHead{display:flex;align-items:center;justify-content:space-between;gap:5px;font-weight:bold;font-size:11.5px;color:var(--ac2)}
 .ctrlBox.p2 .ctrlHead{color:#8ceeff}
@@ -2334,7 +2344,8 @@ function restoreMobileWordContent(){
   if(!card)return;
   const p1=card.querySelector('#wordPanel');
   const p2=card.querySelector('#vsP2Panel');
-  if(p1&&$('hud'))$('hud').insertBefore(p1,$('p1SkillsHud')||null);
+  const a1=$('p1SkillsHud');
+  if(p1&&$('hud'))$('hud').insertBefore(p1,(a1&&a1.parentElement===$('hud'))?a1:$('hud').firstChild);
   if(p2&&$('skillPanel'))$('skillPanel').insertBefore(p2,$('skillPanel').firstChild);
 }
 
@@ -2398,12 +2409,15 @@ function syncMobileGameLayout(active=Boolean(G)){
   document.body.classList.toggle('mobileGame',mobileGame);
 
   const p1=$('p1SkillsHud'),p2=$('p2SkillsHud');
+  const is2P=Boolean(G?G.twoPlayer:(playMode==='local'||playMode==='online'));
   const restoreSkills=(box,id)=>{
     if(!box)return;
     box.classList.remove('mobileActiveSkills');
-    const home=$(id==='p1SkillsHud'?'hud':'skillPanel');
+    const home=$(id==='p1SkillsHud'?(is2P?'hud':'skillPanel'):'skillPanel');
     const anchor=$(id==='p1SkillsHud'?'ctrlP1Box':'ctrlP2Box');
-    if(home&&box.parentElement!==home)home.insertBefore(box,anchor&&anchor.parentElement===home?anchor:null);
+    if(home&&(box.parentElement!==home||(anchor&&anchor.parentElement===home&&box.nextElementSibling!==anchor))){
+      home.insertBefore(box,anchor&&anchor.parentElement===home?anchor:null);
+    }
   };
   restoreSkills(p1,'p1SkillsHud');
   restoreSkills(p2,'p2SkillsHud');
@@ -2579,6 +2593,7 @@ const SFX=(()=>{
   }
   return{
     step:()=>tone(130,.04,'triangle',.02,0,95),
+    tick:()=>tone(560,.055,'triangle',.045),
     roll:()=>{tone(210,.12,'sine',.055,0,420);tone(360,.11,'triangle',.035,.04,190)},
     pickup:()=>{tone(440,.08,'sine',.07);tone(660,.1,'sine',.07,.06)},
     drop:()=>tone(320,.09,'triangle',.06,0,210),
@@ -2951,6 +2966,7 @@ function clearTimers(){
   hideTip();
 }
 
+let deferredPwaPrompt=null;
 function menu(title,txt){
   lastMenuTitle=title;lastMenuTxt=txt;
   const mobileMenuViewport=isMobileGameViewport();
@@ -3130,6 +3146,15 @@ function menu(title,txt){
   const cfgBtn=document.createElement('button');cfgBtn.type='button';cfgBtn.className='b';cfgBtn.textContent='⌨️ Controles';
   cfgBtn.addEventListener('click',openControls);
   actRow.append(go,dictBtn,scoreBtn,cfgBtn);
+  if(deferredPwaPrompt){
+    const instBtn=document.createElement('button');instBtn.type='button';instBtn.className='b';instBtn.textContent='📲 Instalar App';
+    instBtn.addEventListener('click',async()=>{
+      const dp=deferredPwaPrompt;if(!dp)return;
+      deferredPwaPrompt=null;instBtn.remove();
+      try{await dp.prompt();if(dp.userChoice)await dp.userChoice}catch{}
+    });
+    actRow.append(instBtn);
+  }
 
   ov.append(h1,p,card,rec,actRow);
   updateSkillBar();
@@ -3513,8 +3538,8 @@ function renderControlBoxes(){
   const s1=$('p1SkillsHud'),c1=$('ctrlP1Box'),hd=$('hud'),sp=$('skillPanel');
   if(s1&&c1&&hd&&sp){
     const targetParent=is2P?hd:sp;
-    if(s1.parentElement!==targetParent)targetParent.appendChild(s1);
     if(c1.parentElement!==targetParent)targetParent.appendChild(c1);
+    if(s1.parentElement!==targetParent||s1.nextElementSibling!==c1)targetParent.insertBefore(s1,c1);
   }
   const joyOpts=getJoystickOptions();
   const validVals=new Set(['kb',...joyOpts.map(o=>o.val)]);
@@ -3802,8 +3827,10 @@ function round(){
   G.gs=G.diff.ghostBase;
   G.tele=0;G.nextLunge=0;G.lungeEnd=0;
   const maxSleep=G.mods.nightmare?Math.max(7000,G.diff.maxSleepMs*.65):G.diff.maxSleepMs;
-  G.alarm=G.t+5000+Math.random()*(maxSleep-5000);
+  G.alarmDelayMs=Math.round(5000+Math.random()*(maxSleep-5000));
+  G.alarm=G.t+G.alarmDelayMs;
   G.hit=0;G.freeze=G.t+650;
+  G.awaitingSync=false;G.syncRoundId=0;G.countdownUntil=0;G.countdownTotal=0;G.lastCdBeep=0;
   G.danceStart=0;G.danceUntil=0;
   G.lightBoostUntil=0;G.ghostFrozenUntil=0;G.ghostStunUntil=0;G.ghostSlowUntil=0;
   G.bootsUntil=0;G.magnetUntil=0;G.cloakUntil=0;
@@ -3941,7 +3968,9 @@ function updatePuzzles(dts){
           for(const pt of pz.plates)spawnParticles(pt.x*T+16,pt.y*T+16,'#ffe07d',14,70);
           spawnParticles(pz.cage.x*T+16,pz.cage.y*T+16,'#ffe07d',22,90);
           addFloat(pz.cage.x*T+16,pz.cage.y*T-14,'✨ ¡SELLO ROTO!','#ffe07d');
-          say('✨ ¡Excelente trabajo en equipo! Rompieron el sello doble y liberaron la letra.');
+          const syncMsg='✨ ¡Excelente trabajo en equipo! Rompieron el sello doble y liberaron la letra.';
+          say(syncMsg);
+          netEv({k:'sfx',s:'win',px:pz.cage.x*T+16,py:pz.cage.y*T-14,col:'#ffe07d',n:22,sp:90,txt:'✨ ¡SELLO ROTO!',fc:'#ffe07d',say:syncMsg});
         }
       }
       continue;
@@ -3956,12 +3985,14 @@ function updatePuzzles(dts){
         const col=pz.type==='bridge'?'#58e1ff':pz.type==='lever'?'#c284ff':'#76e39d';
         spawnParticles(pz.plate.x*T+16,pz.plate.y*T+16,col,12,60);
         for(const gt of pz.gates)spawnParticles(gt.x*T+16,gt.y*T+16,col,10,45);
-        if(!pz.msgShown){
+        const firstOpen=!pz.msgShown;
+        const lbl=pz.type==='bridge'?'🌉 ¡PUENTE ACTIVO!':pz.type==='lever'?'🎚️ ¡PALANCA ACTIVA (6s)!':'🔓 ¡COMPUERTA ABIERTA!';
+        if(firstOpen){
           pz.msgShown=true;
-          const lbl=pz.type==='bridge'?'🌉 ¡PUENTE ACTIVO!':pz.type==='lever'?'🎚️ ¡PALANCA ACTIVA (6s)!':'🔓 ¡COMPUERTA ABIERTA!';
           addFloat(pz.plate.x*T+16,pz.plate.y*T-14,lbl,col);
           say(lbl);
         }
+        netEv({k:'sfx',s:'pickup',px:pz.plate.x*T+16,py:pz.plate.y*T-14,col,n:12,sp:60,txt:firstOpen?lbl:'',fc:col,say:firstOpen?lbl:''});
       }
     }else if(pz.open&&G.t>pz.graceUntil){
       const anyoneOnGate=G.players.some(pl=>pz.gates.some(g=>Math.hypot(pl.x-g.x,pl.y-g.y)<0.72));
@@ -4287,43 +4318,27 @@ function updateBuffsHud(){
 function updateNoiseHud(){
   if(!G)return;
   const fill=$('noiseFill'),lbl=$('noiseLabel'),lp=getLocalPlayer();
+  let w='0%',bg='linear-gradient(90deg,var(--ok),var(--ac),var(--bad))',txt='';
   if(isHidden(lp)){
-    fill.style.width=Math.round(lp.hideEnergy)+'%';
-    fill.style.background='linear-gradient(90deg,#74d6ff,#b4ecff)';
-    lbl.textContent=`🙈 Escondido (${Math.round(lp.hideEnergy)}%)`;
-    return;
-  }
-  if(G.t<G.ghostStunUntil){
-    fill.style.width='100%';fill.style.background='#ffd966';
-    lbl.textContent=`💫 Fantasma cegado (${Math.ceil((G.ghostStunUntil-G.t)/1000)}s)`;
-    return;
-  }
-  if(G.t<G.ghostFrozenUntil){
-    fill.style.width='100%';
-    fill.style.background='var(--ice)';
-    const secs=Math.ceil((G.ghostFrozenUntil-G.t)/1000);
-    lbl.textContent=`❄️ Congelado (${secs}s)`;
-    return;
-  }
-  if(G.t<G.ghostSlowUntil){
-    fill.style.width='100%';
-    fill.style.background='#ffcc66';
-    const secs=Math.ceil((G.ghostSlowUntil-G.t)/1000);
-    lbl.textContent=`⏰ Ralentizado (${secs}s)`;
-    return;
-  }
-  fill.style.background='linear-gradient(90deg,var(--ok),var(--ac),var(--bad))';
-  if(G.awake){
-    fill.style.width='100%';
-    lbl.textContent=G.t<G.cloakUntil?'🛡️ ¡Fantasma confundido!':'👻 ¡Despierto!';
+    const pct=Math.round(lp.hideEnergy);
+    w=pct+'%';bg='linear-gradient(90deg,#74d6ff,#b4ecff)';txt=`🙈 Escondido (${pct}%)`;
+  }else if(G.t<G.ghostStunUntil){
+    w='100%';bg='#ffd966';txt=`💫 Fantasma cegado (${Math.ceil((G.ghostStunUntil-G.t)/1000)}s)`;
+  }else if(G.t<G.ghostFrozenUntil){
+    w='100%';bg='var(--ice)';txt=`❄️ Congelado (${Math.ceil((G.ghostFrozenUntil-G.t)/1000)}s)`;
+  }else if(G.t<G.ghostSlowUntil){
+    w='100%';bg='#ffcc66';txt=`⏰ Ralentizado (${Math.ceil((G.ghostSlowUntil-G.t)/1000)}s)`;
+  }else if(G.awake){
+    w='100%';txt=G.t<G.cloakUntil?'🛡️ ¡Fantasma confundido!':'👻 ¡Despierto!';
   }else if(G.wake){
-    fill.style.width='100%';
-    lbl.textContent='⚠️ ¡Despertando!';
+    w='100%';txt='⚠️ ¡Despertando!';
   }else{
     const pct=Math.round(G.noise);
-    fill.style.width=pct+'%';
-    lbl.textContent=pct>=70?`⚠️ ¡Shhh! (${pct}%)`:`🤫 Silencio (${pct}%)`;
+    w=pct+'%';txt=pct>=70?`⚠️ ¡Shhh! (${pct}%)`:`🤫 Silencio (${pct}%)`;
   }
+  if(fill.dataset.w!==w){fill.style.width=w;fill.dataset.w=w}
+  if(fill.dataset.bg!==bg){fill.style.background=bg;fill.dataset.bg=bg}
+  if(lbl.dataset.txt!==txt){lbl.textContent=txt;lbl.dataset.txt=txt}
 }
 
 // === Habilidades 1–6 ===
@@ -4377,9 +4392,11 @@ function triggerFlash(p=getLocalPlayer()){
           SFX.drop();
           addFloat(ox,oy-12,`⚡ ¡SOLTÓ ${dropped}!`,'#ff9d42');
           hitMsg=`⚡ ¡${p.name} paralizó a ${opp.name} e hizo caer la ${dropped}!`;
+          netEv({k:'sfx',s:'drop',px:ox,py:oy-12,col:'#58e1ff',n:18,sp:80,txt:`⚡ ¡SOLTÓ ${dropped}!`,fc:'#ff9d42',say:hitMsg});
         }else{
           addFloat(ox,oy-12,'⚡ ¡PARALIZADO!','#58e1ff');
           hitMsg=`⚡ ¡${p.name} paralizó a ${opp.name}!`;
+          netEv({k:'sfx',px:ox,py:oy-12,col:'#58e1ff',n:18,sp:80,txt:'⚡ ¡PARALIZADO!',fc:'#58e1ff',say:hitMsg});
         }
         hud();
       }
@@ -4390,6 +4407,7 @@ function triggerFlash(p=getLocalPlayer()){
     G.tele=0;G.lungeEnd=0;
     spawnParticles(G.g.x*T+16,G.g.y*T+16,'#ffd966',18,75);
     addFloat(G.g.x*T+16,G.g.y*T-10,'💫 ¡CEGADO!','#ffd966');
+    netEv({k:'sfx',px:G.g.x*T+16,py:G.g.y*T-10,col:'#ffd966',n:18,sp:75,txt:'💫 ¡CEGADO!',fc:'#ffd966'});
     if(!hitMsg)hitMsg=`✨ ¡Destello cegador! Te quedan ${nextLeft} destellos.`;
   }
   say(hitMsg||`✨ ¡Destello luminoso! Te quedan ${nextLeft} destellos.`);
@@ -4482,6 +4500,15 @@ function useSkill(n,playerIdx=null){
   if(n===3)revealMobileWordPanel();
   if(G&&G.netRole==='guest'){
     if(n===3){speakWord((G.vs&&G.players&&G.players[1]&&G.players[1].word)?G.players[1].word:G.w,true);return}
+    if(n===2){
+      const v=getGuestInputVec();
+      const lp=getLocalPlayer();
+      if(!G.over&&!G.paused&&G.t>(G.freeze||0)&&lp&&G.t>=(lp.rollUntil||0)&&G.t>=(lp.rollCdUntil||0)){
+        triggerRoll(lp,v);
+      }
+      if(typeof NET!=='undefined')NET.send({t:'sk',n:2,dx:v?+v.x.toFixed(3):0,dy:v?+v.y.toFixed(3):0});
+      return;
+    }
     if(typeof NET!=='undefined')NET.send({t:'sk',n});
     return;
   }
@@ -4584,10 +4611,10 @@ function predictGuestMovement(dt,p,inp){
     p.moving=false;p.vx=0;p.vy=0;
     return false;
   }
-  // Las volteretas y sus efectos siguen sincronizados por el anfitrión.
-  if(G.t<(p.rollUntil||0))return false;
 
-  if(p.hiding){
+  const boots=G.t<Math.max(G.bootsUntil||0,p.bootsUntil||0);
+  const rolling=G.t<(p.rollUntil||0);
+  if(p.hiding&&!rolling){
     if(inp){p.hiding=false;p.hideSpot=null;}
     else{
       p.moving=false;p.vx=0;p.vy=0;
@@ -4595,8 +4622,7 @@ function predictGuestMovement(dt,p,inp){
     }
   }
 
-  const boots=G.t<Math.max(G.bootsUntil||0,p.bootsUntil||0);
-  const onWeb=Array.isArray(G.webs)&&G.webs.some(wb=>Math.hypot(p.x-wb.x,p.y-wb.y)<0.55);
+  const onWeb=!rolling&&Array.isArray(G.webs)&&G.webs.some(wb=>Math.hypot(p.x-wb.x,p.y-wb.y)<0.55);
   const spd=(p.carry&&!boots?5.25:6.4)
     *(boots?1.38:1)
     *(G.mods&&G.mods.turbo?1.25:1)
@@ -4606,6 +4632,18 @@ function predictGuestMovement(dt,p,inp){
     *(onWeb?0.55:1);
 
   const ox=p.x,oy=p.y;
+  if(rolling){
+    const u=Math.min(1,Math.max(0,(G.t-(p.rollStart||0))/ROLL_DUR));
+    const mult=u<0.65?1.95:(1.95-((u-0.65)/0.35)*1.25);
+    p.vx=(p.rollDx||0)*spd*mult;
+    p.vy=(p.rollDy||0)*spd*mult;
+    moveWithSlide(p,p.vx*dts,p.vy*dts,PLAYER_R,true);
+    if(G.trails.length===0||G.t-G.trails[G.trails.length-1].born>48){
+      G.trails.push({x:p.x,y:p.y,f:p.f,dir:p.dir,carry:Boolean(p.carry),born:G.t,life:180,col:p.col||'#74d6ff',kind:'player',pid:p.id||0});
+    }
+    p.moving=true;
+    return true;
+  }
   let tvx=inp?inp.x*spd:0;
   let tvy=inp?inp.y*spd:0;
   if(inp){
@@ -4638,7 +4676,11 @@ function predictGuestMovement(dt,p,inp){
 
 function triggerRoll(p=getLocalPlayer(),inpOverride=null){
   if(!G||G.over||G.paused||G.t<=G.freeze||!p)return;
-  if(G.t<p.rollUntil||G.t<p.rollCdUntil)return;
+  if(G.t<p.rollUntil||G.t<p.rollCdUntil){
+    if(p.rollCdUntil-G.t<=140&&p.rollUntil-G.t<=140)p.rollBufUntil=G.t+140;
+    return;
+  }
+  p.rollBufUntil=0;
   if(p.hiding){p.hiding=false;p.hideSpot=null}
   const inp=inpOverride!==null?inpOverride:getInputVecFor(p.id||0);
   let rdx=inp?inp.x:p.lastDx,rdy=inp?inp.y:p.lastDy;
@@ -4682,6 +4724,10 @@ function updatePlayer(dts,p=G.p,inpOverride=null){
     p.moving=false;p.vx=0;p.vy=0;p.hiding=false;p.hideSpot=null;
     p.hideEnergy=Math.min(100,p.hideEnergy+dts*18);
     return;
+  }
+  if(p.rollBufUntil&&G.t<=p.rollBufUntil&&G.t>=p.rollUntil&&G.t>=p.rollCdUntil){
+    p.rollBufUntil=0;
+    triggerRoll(p,inpOverride);
   }
   const boots=G.t<Math.max(G.bootsUntil||0,p.bootsUntil||0);
   const rolling=G.t<p.rollUntil;
@@ -4832,7 +4878,9 @@ function collectPowerup(it,p=G.p){
       SFX.heal();
       spawnParticles(px,py,cfg.hex,16,70);
       addFloat(px,py-12,'❤️ +1 VIDA',cfg.hex);
-      say(`❤️ ¡Corazón curativo! ${p.name} recuperó +1 vida (${p.lives}/${G.maxLives}).`);
+      const hMsg=`❤️ ¡Corazón curativo! ${p.name} recuperó +1 vida (${p.lives}/${G.maxLives}).`;
+      say(hMsg);
+      netEv({k:'sfx',s:'heal',px,py,col:cfg.hex,n:16,sp:70,txt:'❤️ +1 VIDA',fc:cfg.hex,say:hMsg});
       hud();
       return;
     }
@@ -4841,6 +4889,7 @@ function collectPowerup(it,p=G.p){
     spawnParticles(px,py,cfg.hex,16,70);
     addFloat(px,py-12,'❤️ +1 VIDA',cfg.hex);
     say('❤️ ¡Corazón curativo! +1 vida.');
+    netEv({k:'sfx',s:'heal',px,py,col:cfg.hex,n:16,sp:70,txt:'❤️ +1 VIDA',fc:cfg.hex,say:'❤️ ¡Corazón curativo! +1 vida.'});
     hud();
     return;
   }
@@ -4854,6 +4903,7 @@ function collectPowerup(it,p=G.p){
     spawnParticles(G.g.x*T+16,G.g.y*T+16,cfg.hex,18,75);
     addFloat(px,py-12,'❄️ ¡CONGELADO!',cfg.hex);
     say('❄️ ¡Copo de nieve! El fantasma quedó congelado.');
+    netEv({k:'sfx',s:'powerup',px,py,col:cfg.hex,n:15,sp:65,txt:'❄️ ¡CONGELADO!',fc:cfg.hex,say:'❄️ ¡Copo de nieve! El fantasma quedó congelado.'});
   }else if(it.type==='clock'){
     G.ghostSlowUntil=G.t+3000;
     G.tele=0;G.lungeEnd=0;
@@ -4861,16 +4911,21 @@ function collectPowerup(it,p=G.p){
     spawnParticles(G.g.x*T+16,G.g.y*T+16,cfg.hex,14,60);
     addFloat(px,py-12,'⏰ ¡RALENTIZADO 3s!',cfg.hex);
     say('⏰ ¡Reloj! El fantasma está ralentizado durante 3 segundos.');
+    netEv({k:'sfx',s:'powerup',px,py,col:cfg.hex,n:14,sp:60,txt:'⏰ ¡RALENTIZADO 3s!',fc:cfg.hex,say:'⏰ ¡Reloj! El fantasma está ralentizado durante 3 segundos.'});
   }else if(it.type==='sneakers'){
     if(p)p.bootsUntil=G.t+7500;
     if(!G.vs)G.bootsUntil=G.t+7500;
     addFloat(px,py-12,'👟 ¡VELOCIDAD!',cfg.hex);
-    say(`👟 ¡Zapatillas! ${G.twoPlayer&&p?p.name+' corre':'Corrís'} más rápido y sin ruido.`);
+    const sMsg=`👟 ¡Zapatillas! ${G.twoPlayer&&p?p.name+' corre':'Corrís'} más rápido y sin ruido.`;
+    say(sMsg);
+    netEv({k:'sfx',s:'powerup',px,py,col:cfg.hex,n:15,sp:65,txt:'👟 ¡VELOCIDAD!',fc:cfg.hex,say:sMsg});
   }else if(it.type==='shield'){
     if(p)p.cloakUntil=G.t+6000;
     if(!G.vs)G.cloakUntil=G.t+6000;
     addFloat(px,py-12,'🛡️ ¡INVISIBLE!',cfg.hex);
-    say(`🛡️ ¡Escudo mágico! ${G.twoPlayer&&p?p.name+' es invisible':'El fantasma no puede verte'}.`);
+    const shMsg=`🛡️ ¡Escudo mágico! ${G.twoPlayer&&p?p.name+' es invisible':'El fantasma no puede verte'}.`;
+    say(shMsg);
+    netEv({k:'sfx',s:'powerup',px,py,col:cfg.hex,n:15,sp:65,txt:'🛡️ ¡INVISIBLE!',fc:cfg.hex,say:shMsg});
   }
   hud();
 }
@@ -5068,13 +5123,15 @@ function deposit(p=G.p){
     const i=p.slots.findIndex((s,j)=>!s&&(p.word[j]===c||norm(p.word[j])===norm(c)));
     p.carry=null;p.carryPuzzleIdx=-1;
     if(i>=0){
-      p.slots[i]=p.word[i];
+      const placedChar=p.word[i];
+      p.slots[i]=placedChar;
       const pts=Math.round(10*scoreMultiplier(G.tier));
       G.score+=pts;
       SFX.correct();
       spawnParticles(ax*T+16,ay*T+16,p.col||'#4cd97b',14,65);
       addFloat(ax*T+16,ay*T,`+${pts}`,p.col||'#4cd97b');
-      say(`⚔️ ${p.name} colocó ${p.word[i]}!`);
+      const hitVsMsg=`⚔️ ${p.name} colocó ${placedChar}!`;
+      say(hitVsMsg);
       if(p.slots.every(Boolean)){
         p.wordsDone++;
         save.wordsSolved++;
@@ -5093,10 +5150,15 @@ function deposit(p=G.p){
         p.hintLeft=hintMaxFor(nw.length);
         p.flashLeft=3;
         if(p.id===0){G.w=nw;G.e=ne;G.slots=p.slots}
+        if(typeof prefetchWordImage==='function')prefetchWordImage(nw);
         SFX.wordComplete();
         spawnParticles(ax*T+16,ay*T+16,'#ffe07d',22,95);
         addFloat(ax*T+16,ay*T-12,`✨ ${p.wordsDone}/${VS_GOAL}`,'#ffe07d');
-        say(`🔥 ¡${p.name} completó ${p.wordsDone}/${VS_GOAL}! Siguiente palabra: ${nw}.`);
+        const nextVsMsg=`🔥 ¡${p.name} completó ${p.wordsDone}/${VS_GOAL}! Siguiente palabra: ${nw}.`;
+        say(nextVsMsg);
+        netEv({k:'sfx',s:'wordComplete',px:ax*T+16,py:ay*T-12,col:'#ffe07d',n:22,sp:95,txt:`✨ ${p.wordsDone}/${VS_GOAL}`,fc:'#ffe07d',say:`🔥 ¡${p.name} completó ${p.wordsDone}/${VS_GOAL}!`});
+      }else{
+        netEv({k:'sfx',s:'correct',px:ax*T+16,py:ay*T+16,col:p.col||'#4cd97b',n:14,sp:65,txt:`+${pts}`,fc:p.col||'#4cd97b',say:hitVsMsg});
       }
       syncVsLetters(false);
       hud();
@@ -5107,7 +5169,9 @@ function deposit(p=G.p){
     shake(4,200);
     spawnParticles(ax*T+16,ay*T+16,'#ff5d73',10,55);
     addFloat(ax*T+16,ay*T,'¡NO VA!','#ff5d73');
-    say(`¡${c} no va en la palabra de ${p.name}!`);
+    const badVsMsg=`¡${c} no va en la palabra de ${p.name}!`;
+    say(badVsMsg);
+    netEv({k:'sfx',s:'wrong',px:ax*T+16,py:ay*T,col:'#ff5d73',n:10,sp:55,txt:'¡NO VA!',fc:'#ff5d73',shake:4,shakeDur:200,say:badVsMsg});
     hud();
     return;
   }
@@ -5277,13 +5341,14 @@ function end(win){
   G.over=true;
   dirSet.clear();dirSetP2.clear();touchVec=null;
   if(win){save.wins++;SFX.win()}else{SFX.lose()}
-  netEv({k:'end',win});
+  const title=win?'¡Ganaste! 🏆':'Game over 👻';
+  const baseMsg=`Llegaste al nivel ${G.r+1} (${G.r} palabras completadas; te faltó ${G.w}).`;
   recordRunScore();
   persist();
   hud();
-  const title=win?'¡Ganaste! 🏆':'Game over 👻';
-  const baseMsg=`Llegaste al nivel ${G.r+1} (${G.r} palabras completadas; te faltó ${G.w}).`;
-  menuTimer=setTimeout(()=>menu(title,`${baseMsg} Puntos: ${G.score} · Récord: ${save.bestScore} · Errores: ${G.wrong}`),1250);
+  const fullSummary=`${baseMsg} Puntos: ${G.score} · Récord: ${save.bestScore} · Errores: ${G.wrong}`;
+  netEv({k:'end',win,summary:fullSummary});
+  menuTimer=setTimeout(()=>menu(title,fullSummary),1250);
 }
 
 // === Bucle principal y Peligros ===
@@ -5324,18 +5389,37 @@ function updateHazards(dts){
   G.hazards=keep;
 }
 
+function compactAlive(arr,now){
+  let w=0;
+  for(let i=0;i<arr.length;i++){
+    const o=arr[i];
+    if(now-o.born<o.life)arr[w++]=o;
+  }
+  arr.length=w;
+}
+function tickCountdownAudio(){
+  if(!G||!G.countdownUntil||G.paused||G.over)return;
+  if(G.t<G.countdownUntil){
+    const sec=Math.min(3,Math.max(1,Math.ceil((G.countdownUntil-G.t)/600)));
+    if(G.lastCdBeep!==sec){G.lastCdBeep=sec;if(SFX.tick)SFX.tick();}
+  }else if(G.lastCdBeep>0){
+    G.lastCdBeep=0;SFX.correct();
+  }
+}
+
 let last=0;
 function loop(now){
   requestAnimationFrame(loop);
-  const dt=last?Math.min(50,now-last):16;
+  const dt=last?Math.min(80,Math.max(0,now-last)):16;
   last=now;
   if(typeof pollGamepads==='function')pollGamepads();
   if(!G)return;
 
   if(G.netRole==='guest'){
-    if(typeof NET!=='undefined')NET.guestTick(dt,now);
     if(!G.paused&&!G.over){
       G.t+=dt;
+      if(typeof NET!=='undefined')NET.guestTick(dt,now);
+      tickCountdownAudio();
       const dts=dt/1000;
       for(const m of G.motes){
         m.x=(m.x+m.vx*dts+LOGICAL_W)%LOGICAL_W;
@@ -5343,12 +5427,14 @@ function loop(now){
       }
       for(const pt of G.particles){pt.x+=pt.vx*dts;pt.y+=pt.vy*dts;pt.vy+=90*dts}
       for(const ds of G.dust){ds.x+=ds.vx*dts;ds.y+=ds.vy*dts;ds.vx*=.92;ds.vy*=.92}
-      G.particles=G.particles.filter(pt=>G.t-pt.born<pt.life);
-      G.dust=G.dust.filter(ds=>G.t-ds.born<ds.life);
-      G.trails=G.trails.filter(tr=>G.t-tr.born<tr.life);
-      G.floats=G.floats.filter(fl=>G.t-fl.born<fl.life);
+      compactAlive(G.particles,G.t);
+      compactAlive(G.dust,G.t);
+      compactAlive(G.trails,G.t);
+      compactAlive(G.floats,G.t);
       updateNoiseHud();
       updateBuffsHud();
+    }else if(typeof NET!=='undefined'){
+      NET.guestTick(0,now);
     }
     if(typeof syncMobileWordPanelMotion==='function')syncMobileWordPanelMotion();
     draw();
@@ -5357,6 +5443,7 @@ function loop(now){
 
   if(!G.paused&&!G.over){
     G.t+=dt;
+    tickCountdownAudio();
     const dts=dt/1000;
 
     if(G.pendingAction&&G.t>=G.pendingAction.at){
@@ -5372,19 +5459,24 @@ function loop(now){
     }
 
     if(!G.over&&G.t>G.freeze){
-      for(const pl of G.players){
-        const ov=(G.netRole==='host'&&pl.id===1&&typeof NET!=='undefined')?NET.guestIn:null;
-        updatePlayer(dts,pl,ov);
-      }
-      updatePuzzles(dts);
-      updateMagnet(dts);
-      updateGhost(dts);
-      updateHazards(dts);
-      if(G.awake&&G.t>=G.ghostFrozenUntil&&G.t>=G.ghostStunUntil){
+      const steps=dt>28?Math.ceil(dt/24):1;
+      const subDts=dts/steps;
+      for(let s=0;s<steps;s++){
+        if(G.over||G.t<=G.freeze)break;
         for(const pl of G.players){
-          if(!isHidden(pl)&&G.t>=G.cloakUntil&&G.t>=(pl.cloakUntil||0)&&G.t>=(pl.spawnSafeUntil||0)&&G.t>=pl.invulnUntil&&Math.hypot(G.g.x-pl.x,G.g.y-pl.y)<0.52){
-            caught(pl);
-            break;
+          const ov=(G.netRole==='host'&&pl.id===1&&typeof NET!=='undefined')?NET.guestIn:null;
+          updatePlayer(subDts,pl,ov);
+        }
+        updatePuzzles(subDts);
+        updateMagnet(subDts);
+        updateGhost(subDts);
+        updateHazards(subDts);
+        if(G.awake&&G.t>=G.ghostFrozenUntil&&G.t>=G.ghostStunUntil){
+          for(const pl of G.players){
+            if(!isHidden(pl)&&G.t>=G.cloakUntil&&G.t>=(pl.cloakUntil||0)&&G.t>=(pl.spawnSafeUntil||0)&&G.t>=pl.invulnUntil&&Math.hypot(G.g.x-pl.x,G.g.y-pl.y)<0.52){
+              caught(pl);
+              break;
+            }
           }
         }
       }
@@ -5398,10 +5490,10 @@ function loop(now){
     }
     for(const pt of G.particles){pt.x+=pt.vx*dts;pt.y+=pt.vy*dts;pt.vy+=90*dts}
     for(const ds of G.dust){ds.x+=ds.vx*dts;ds.y+=ds.vy*dts;ds.vx*=.92;ds.vy*=.92}
-    G.particles=G.particles.filter(pt=>G.t-pt.born<pt.life);
-    G.dust=G.dust.filter(ds=>G.t-ds.born<ds.life);
-    G.trails=G.trails.filter(tr=>G.t-tr.born<tr.life);
-    G.floats=G.floats.filter(fl=>G.t-fl.born<fl.life);
+    compactAlive(G.particles,G.t);
+    compactAlive(G.dust,G.t);
+    compactAlive(G.trails,G.t);
+    compactAlive(G.floats,G.t);
     updateNoiseHud();
     updateBuffsHud();
   }
@@ -5896,6 +5988,50 @@ function draw(){
     ctx.fillStyle=vg;ctx.fillRect(0,0,LOGICAL_W,LOGICAL_H);
   }
 
+  // Banner de sincronización e inicio simultáneo (3 · 2 · 1 · ¡YA!)
+  if(G.awaitingSync){
+    ctx.save();
+    const bw=310,bh=62,bx=(LOGICAL_W-bw)/2,by=LOGICAL_H/2-bh/2;
+    ctx.fillStyle='rgba(15,9,26,.9)';
+    ctx.strokeStyle=`rgba(245,197,66,${.62+Math.sin(t/180)*.25})`;
+    ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(bx,by,bw,bh,12);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#ffe07d';ctx.font='bold 16px Georgia';
+    ctx.fillText('⏳ Sincronizando jugadores...',LOGICAL_W/2,by+23);
+    ctx.fillStyle='#d6c7ea';ctx.font='12px Georgia';
+    ctx.fillText('Preparando inicio simultáneo',LOGICAL_W/2,by+44);
+    ctx.restore();
+  }else if(G.countdownUntil&&t<G.countdownUntil+380){
+    ctx.save();
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    if(t<G.countdownUntil){
+      const rem=G.countdownUntil-t;
+      const num=Math.min(3,Math.max(1,Math.ceil(rem/600)));
+      const frac=(rem%600)/600;
+      const sc=0.92+frac*0.26;
+      ctx.fillStyle='rgba(12,7,22,.72)';
+      ctx.strokeStyle='rgba(245,197,66,.78)';
+      ctx.lineWidth=2;
+      ctx.beginPath();ctx.roundRect(LOGICAL_W/2-78,LOGICAL_H/2-46,156,92,14);ctx.fill();ctx.stroke();
+      ctx.save();
+      ctx.translate(LOGICAL_W/2,LOGICAL_H/2-6);
+      ctx.scale(sc,sc);
+      ctx.font='bold 42px Georgia';
+      ctx.fillStyle='#140b22';ctx.fillText(String(num),2,2);
+      ctx.fillStyle='#ffe07d';ctx.fillText(String(num),0,0);
+      ctx.restore();
+      ctx.font='bold 12px Georgia';ctx.fillStyle='#f4ecff';
+      ctx.fillText('¡Preparados!',LOGICAL_W/2,LOGICAL_H/2+29);
+    }else{
+      const al=Math.max(0,1-(t-G.countdownUntil)/380);
+      ctx.globalAlpha=al;
+      ctx.font='bold 38px Georgia';
+      ctx.fillStyle='#140b22';ctx.fillText('¡YA!',LOGICAL_W/2+2,LOGICAL_H/2+2);
+      ctx.fillStyle='#78f5a8';ctx.fillText('¡YA!',LOGICAL_W/2,LOGICAL_H/2);
+    }
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -6267,18 +6403,37 @@ $('btnPause').addEventListener('click',()=>setPaused(!(G&&G.paused)));
 $('btnFull').addEventListener('click',toggleFullscreen);
 $('btnMenu').addEventListener('click',goMenu);
 $('btnResume').addEventListener('click',()=>setPaused(false));
-$('btnRestart').addEventListener('click',start);
+$('btnRestart').addEventListener('click',()=>{if(G&&G.netRole==='guest'){setPaused(false);return}start()});
 $('btnPauseMenu').addEventListener('click',goMenu);
 
-// === Co-op En Línea (Salas con Código y Clave vía WebRTC PeerJS, 100% compatible con Netlify) ===
+// === Co-op / VS En Línea (Dual-Channel WebRTC PeerJS + TURN/STUN resiliente, compatible con Cloudflare Pages) ===
 let peerJsPromise=null;
-// IMPORTANTE: para conexiones entre redes restrictivas, pegar aquí la URL de
-// credenciales TURN obtenida desde Metered (Dashboard -> TURN -> Get API Key).
-// Ejemplo de formato: https://TU_APP.metered.live/api/v1/turn/credentials?apiKey=TU_API_KEY
-// La API key de credenciales TURN de Metered está diseñada para poder consultarse
-// desde el cliente y solo permite obtener credenciales TURN de ese proyecto.
 const TURN_CREDENTIALS_URL='https://mate8.metered.live/api/v1/turn/credentials?apiKey=ef6f127fa859c860d9e77f63910fd7a96427';
+const BASE_STUN_SERVERS=[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'stun:stun1.l.google.com:19302'},
+  {urls:'stun:stun.cloudflare.com:3478'}
+];
 let iceServersPromise=null;
+
+function fetchWithTimeout(url,ms=3500){
+  if(typeof AbortController==='undefined')return fetch(url,{method:'GET',cache:'no-store'});
+  const ac=new AbortController();
+  const tid=setTimeout(()=>ac.abort(),ms);
+  return fetch(url,{method:'GET',cache:'no-store',signal:ac.signal}).finally(()=>clearTimeout(tid));
+}
+
+function mergeIceServers(extra=[]){
+  const out=[],seen=new Set();
+  for(const srv of [...BASE_STUN_SERVERS,...(Array.isArray(extra)?extra:[])]){
+    if(!srv||!srv.urls)continue;
+    const key=Array.isArray(srv.urls)?srv.urls.join(','):String(srv.urls);
+    if(seen.has(key))continue;
+    seen.add(key);
+    out.push(srv);
+  }
+  return out;
+}
 
 function loadPeerJs(){
   if(window.Peer)return Promise.resolve(window.Peer);
@@ -6287,10 +6442,11 @@ function loadPeerJs(){
       const sc=document.createElement('script');
       sc.src=src;sc.async=true;
       sc.onload=()=>window.Peer?res(window.Peer):rej(new Error('PeerJS no cargó'));
-      sc.onerror=()=>rej(new Error('Error cargando PeerJS'));
+      sc.onerror=()=>rej(new Error('Error cargando PeerJS: '+src));
       document.head.appendChild(sc);
     });
-    peerJsPromise=trySrc('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js')
+    peerJsPromise=trySrc('./vendor/peerjs.min.js')
+      .catch(()=>trySrc('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'))
       .catch(()=>trySrc('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'))
       .catch(e=>{peerJsPromise=null;throw e});
   }
@@ -6298,24 +6454,35 @@ function loadPeerJs(){
 }
 
 async function loadIceServers(){
-  if(!TURN_CREDENTIALS_URL.trim()){
-    console.warn('[Haunted Library NET] TURN no configurado: se usará STUN; algunas redes/NAT pueden impedir la conexión.');
-    return [
-      {urls:'stun:stun.l.google.com:19302'},
-      {urls:'stun:stun1.l.google.com:19302'}
-    ];
-  }
   if(!iceServersPromise){
-    iceServersPromise=fetch(TURN_CREDENTIALS_URL,{method:'GET',cache:'no-store'})
-      .then(async response=>{
+    iceServersPromise=(async()=>{
+      if(typeof location!=='undefined'&&location.protocol!=='file:'){
+        try{
+          const r=await fetchWithTimeout('./api/turn',1800);
+          if(r.ok){
+            const d=await r.json();
+            const list=Array.isArray(d)?d:(Array.isArray(d&&d.iceServers)?d.iceServers:null);
+            if(list&&list.some(it=>it&&it.urls))return mergeIceServers(list);
+          }
+        }catch{}
+      }
+      if(!TURN_CREDENTIALS_URL.trim()){
+        return [...BASE_STUN_SERVERS];
+      }
+      try{
+        const response=await fetchWithTimeout(TURN_CREDENTIALS_URL,3800);
         if(!response.ok)throw new Error(`TURN API respondió HTTP ${response.status}`);
         const data=await response.json();
         if(!Array.isArray(data)||!data.some(item=>String(item&&item.urls||'').includes('turn'))){
           throw new Error('La API no devolvió servidores TURN válidos.');
         }
-        return data;
-      })
-      .catch(err=>{iceServersPromise=null;throw err});
+        return mergeIceServers(data);
+      }catch(err){
+        console.warn('[Haunted Library NET] TURN no disponible, usando STUN Google/Cloudflare:',err&&err.message||err);
+        iceServersPromise=null;
+        return [...BASE_STUN_SERVERS];
+      }
+    })();
   }
   return iceServersPromise;
 }
@@ -6323,8 +6490,8 @@ async function loadIceServers(){
 async function createGamePeer(PeerCtor,id,iceServers=null){
   const servers=iceServers||await loadIceServers();
   return new PeerCtor(id,{
-    host:'0.peerjs.com',port:443,path:'/',secure:true,debug:1,
-    config:{iceServers:servers}
+    host:'0.peerjs.com',port:443,path:'/',secure:true,debug:1,pingInterval:5000,
+    config:{iceServers:servers,iceCandidatePoolSize:4}
   });
 }
 
@@ -6336,8 +6503,14 @@ function genRoomCode(){
 function genRoomKey(){
   return String(1000+Math.floor(Math.random()*9000));
 }
+function cleanRoomCode(raw){
+  const str=String(raw||'').trim();
+  const qm=str.match(/[?&]sala=([^&\s#]+)/i);
+  const src=qm?qm[1]:str;
+  return src.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+}
 function roomToPeerId(code){
-  return 'biblio-embrujada-sala-'+String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+  return 'biblio-embrujada-sala-'+cleanRoomCode(code);
 }
 
 const NET={
@@ -6345,7 +6518,18 @@ const NET={
   tab:'host',
   peer:null,
   conn:null,
+  fastConn:null,
   connected:false,
+  hostReady:false,
+  activePeerCode:'',
+  openTimer:null,
+  retryTimer:null,
+  connTimer:null,
+  pingTimer:null,
+  syncTimer:null,
+  syncTimeoutTimer:null,
+  joinAttempt:0,
+  retryDelayMs:1800,
   roomCode:genRoomCode(),
   roomKey:genRoomKey(),
   joinCode:'',
@@ -6361,18 +6545,49 @@ const NET={
   lastAppliedSnapSeq:0,
   roundSeq:0,
   lastAppliedRoundSeq:0,
+  stateVer:0,
+  guestAckVer:0,
+  lastStateVer:0,
+  lastSentAck:0,
+  fieldSig:Object.create(null),
+  fieldVer:Object.create(null),
+  hudSig:'',
+  rttMs:0,
+  jitterMs:12,
+  clockDriftMs:0,
+  clockSynced:false,
+  snapBuf:[],
+  lastSnapRecvAt:0,
+  lastResyncReqAt:0,
   targetSnap:null,
   lastSnapAt:0,
   lastInAt:0,
   lastInKey:'',
+  lastRoundPayload:null,
   statusText:'Elegí crear una sala o unirte con un código y clave.',
   statusTone:'',
+  clearNetTimers(){
+    if(this.openTimer){clearTimeout(this.openTimer);this.openTimer=null}
+    if(this.retryTimer){clearTimeout(this.retryTimer);this.retryTimer=null}
+    if(this.connTimer){clearTimeout(this.connTimer);this.connTimer=null}
+    if(this.pingTimer){clearInterval(this.pingTimer);this.pingTimer=null}
+    if(this.syncTimer){clearInterval(this.syncTimer);this.syncTimer=null}
+    if(this.syncTimeoutTimer){clearTimeout(this.syncTimeoutTimer);this.syncTimeoutTimer=null}
+  },
   updateBadge(){
     const b=$('netBadge');if(!b)return;
     if(this.role!=='none'&&this.roomCode){
-      b.textContent=this.connected?`🌐 ${this.roomCode}`:`⏳ ${this.roomCode}`;
+      if(this.connected){
+        b.textContent=this.rttMs>0?`🌐 ${this.roomCode} · ${Math.round(this.rttMs)}ms`:`🌐 ${this.roomCode}`;
+        b.title=`Sala ${this.roomCode} conectada`+(this.rttMs>0?` (${Math.round(this.rttMs)}ms)`:'');
+      }else if(this.role==='host'&&this.hostReady){
+        b.textContent=`🟢 ${this.roomCode}`;
+        b.title=`Sala ${this.roomCode} abierta`;
+      }else{
+        b.textContent=`⏳ ${this.roomCode}`;
+        b.title=`Esperando en sala ${this.roomCode}`;
+      }
       b.classList.add('on');
-      b.title=this.connected?`Sala ${this.roomCode} conectada`:`Esperando en sala ${this.roomCode}`;
     }else{
       b.textContent='';b.classList.remove('on');
     }
@@ -6383,33 +6598,56 @@ const NET={
     if(el){el.textContent=txt;el.className='coopStatus'+(tone?' '+tone:'')}
     this.updateBadge();
   },
+  isChannelBackedUp(ch){
+    if(!ch)return false;
+    const dc=ch.dataChannel;
+    const buffered=dc&&Number.isFinite(dc.bufferedAmount)?dc.bufferedAmount:0;
+    const queued=Number(ch.bufferSize||0);
+    return buffered>48*1024||queued>3;
+  },
   send(msg){
-    if(!this.conn||!this.conn.open)return;
-    // Las posiciones son estados reemplazables: si el canal tiene cola,
-    // descartamos este snapshot y esperamos al siguiente, más reciente.
-    // Así evitamos que la conexión reproduzca posiciones viejas con retraso.
-    if(msg&&msg.t==='snap'){
-      const dc=this.conn.dataChannel;
-      const buffered=dc&&Number.isFinite(dc.bufferedAmount)?dc.bufferedAmount:0;
-      const queued=Number(this.conn.bufferSize||0);
-      if(buffered>64*1024||queued>3){
-        this.droppedSnapshots=(this.droppedSnapshots||0)+1;
-        return;
-      }
+    if(!msg||typeof msg!=='object')return false;
+    const isFast=(msg.t==='snap'||msg.t==='in');
+    const ch=isFast&&this.fastConn&&this.fastConn.open?this.fastConn:this.conn;
+    if(!ch||!ch.open)return false;
+    if(msg.t==='snap'&&this.isChannelBackedUp(ch)){
+      this.droppedSnapshots=(this.droppedSnapshots||0)+1;
+      return false;
     }
-    try{this.conn.send(msg)}catch(err){
+    try{ch.send(msg);return true}catch(err){
       console.warn('[Haunted Library NET] No se pudo enviar mensaje:',err);
+      return false;
     }
   },
   emit(ev){
     if(this.role==='host')this.send({t:'ev',ev});
   },
+  startPingLoop(){
+    if(this.pingTimer){clearInterval(this.pingTimer);this.pingTimer=null}
+    if(this.role!=='guest')return;
+    const sendPing=()=>{
+      if(this.role==='guest'&&this.connected&&this.conn&&this.conn.open){
+        this.send({t:'ping',c0:performance.now(),ack:this.lastStateVer||0});
+      }
+    };
+    sendPing();
+    setTimeout(sendPing,350);
+    setTimeout(sendPing,900);
+    this.pingTimer=setInterval(sendPing,2000);
+  },
   disconnect(silent=false){
+    this.clearNetTimers();
+    if(this.fastConn){try{this.fastConn.close()}catch{} this.fastConn=null;}
     if(this.conn){try{this.conn.close()}catch{} this.conn=null;}
     if(this.peer){try{this.peer.destroy()}catch{} this.peer=null;}
-    this.role='none';this.connected=false;this.guestIn=null;this.guestInputAt=0;
+    this.role='none';this.connected=false;this.hostReady=false;this.activePeerCode='';
+    this.guestIn=null;this.guestInputAt=0;this.joinAttempt=0;
     this.lastGuestInputSeq=0;this.lastAppliedSnapSeq=0;this.lastAppliedRoundSeq=0;
-    this.targetSnap=null;this.snapshotCache=Object.create(null);
+    this.stateVer=0;this.guestAckVer=0;this.lastStateVer=0;this.lastSentAck=0;
+    this.fieldSig=Object.create(null);this.fieldVer=Object.create(null);this.hudSig='';
+    this.rttMs=0;this.jitterMs=12;this.clockDriftMs=0;this.clockSynced=false;
+    this.snapBuf=[];this.lastSnapRecvAt=0;this.lastResyncReqAt=0;
+    this.targetSnap=null;this.lastRoundPayload=null;
     this.updateBadge();
     if(!silent){
       this.setStatus('Desconectado de la sala.','');
@@ -6431,8 +6669,9 @@ const NET={
     this.conn=conn;
     this.guestIn=null;this.guestInputAt=0;this.lastGuestInputSeq=0;
     this.connected=true;
-    try{conn.send({t:'auth_ok',hostName:save.playerName||'Anfitrión',len,diffKey,hint})}catch{}
-    this.setStatus(`✅ ¡${this.guestName} entró a la sala! Tocá "Empezar Co-op".`,'ok');
+    try{conn.send({t:'auth_ok',hostName:save.playerName||'Anfitrión',len,diffKey,hint,subMode:localSubMode})}catch{}
+    const btnLbl=localSubMode==='vs'?'Empezar Versus':'Empezar Co-op';
+    this.setStatus(`✅ ¡${this.guestName} entró a la sala! Tocá "${btnLbl}".`,'ok');
     if($('coopOv').style.display!=='none')renderCoopOverlay();
     if(G&&!G.over&&(G.coop||G.vs)&&G.players&&G.players[1]){
       G.players[1].name=this.guestName;
@@ -6440,59 +6679,142 @@ const NET={
     }
     return true;
   },
+  onHostData(conn,msg){
+    if(!msg||typeof msg!=='object')return;
+    if(msg.t==='auth'){
+      const ok=this.handleAuth(conn,msg);
+      if(!ok)setTimeout(()=>{try{conn.close()}catch{}},250);
+      return;
+    }
+    if(conn!==this.conn&&conn!==this.fastConn)return;
+    if(msg.t==='in'){
+      if(typeof msg.ack==='number'&&msg.ack>this.guestAckVer)this.guestAckVer=msg.ack;
+      const seq=Number(msg.seq)||0;
+      if(seq&&seq<=this.lastGuestInputSeq)return;
+      if(seq)this.lastGuestInputSeq=seq;
+      this.guestInputAt=performance.now();
+      this.guestIn=(msg.x||msg.y)?{x:+msg.x||0,y:+msg.y||0}:null;
+    }else if(msg.t==='sk'){
+      const n=+msg.n;
+      if(n===2&&(msg.dx||msg.dy)&&G&&G.players&&G.players[1]){
+        triggerRoll(G.players[1],{x:+msg.dx||0,y:+msg.dy||0});
+      }else{
+        useSkill(n,1);
+      }
+    }else if(msg.t==='pause'){
+      setPaused(Boolean(msg.val));
+    }else if(msg.t==='round_ready'){
+      const rId=Number(msg.roundId)||0;
+      if(rId===this.roundSeq)this.launchSyncedRound(rId);
+    }else if(msg.t==='ping'){
+      if(typeof msg.ack==='number'&&msg.ack>this.guestAckVer)this.guestAckVer=msg.ack;
+      try{conn.send({t:'pong',c0:msg.c0,hGt:G?Math.round(G.t):0})}catch{}
+    }else if(msg.t==='resync_req'){
+      this.guestAckVer=0;
+      if(G&&G.awaitingSync&&this.lastRoundPayload)this.send(this.lastRoundPayload);
+    }
+  },
+  onGuestData(msg){
+    if(!msg||typeof msg!=='object')return;
+    if(msg.t==='auth_ok'){
+      this.connected=true;this.hostName=msg.hostName||'Anfitrión';
+      len=msg.len||len;hint=typeof msg.hint==='boolean'?msg.hint:hint;
+      if(msg.diffKey&&DIFFS[msg.diffKey])diffKey=msg.diffKey;
+      if(msg.subMode==='vs'||msg.subMode==='coop')localSubMode=msg.subMode;
+      const modeName=localSubMode==='vs'?'Versus':'Co-op';
+      this.setStatus(
+        G&&G.netRole==='guest'&&!G.over
+          ?'✅ Partida recibida. Sincronizando...'
+          :`✅ ¡Conectado con ${this.hostName}! Esperando inicio (${modeName})...`,
+        'ok'
+      );
+      if(this.peer&&this.conn&&(!this.fastConn||!this.fastConn.open)){
+        try{
+          const fc=this.peer.connect(this.conn.peer,{label:'fast',reliable:false});
+          this.fastConn=fc;
+          fc.on('data',m=>this.onGuestData(m));
+          fc.on('close',()=>{if(this.fastConn===fc)this.fastConn=null});
+          fc.on('error',()=>{if(this.fastConn===fc)this.fastConn=null});
+        }catch{}
+      }
+      this.startPingLoop();
+      if($('coopOv').style.display!=='none')renderCoopOverlay();
+    }else if(msg.t==='auth_err'){
+      const rsn=msg.reason||'Clave incorrecta.';
+      this.disconnect(true);
+      this.setStatus('❌ '+rsn,'bad');
+      if($('coopOv').style.display!=='none')renderCoopOverlay();
+    }else if(msg.t==='lobby_cfg'){
+      if(msg.subMode==='vs'||msg.subMode==='coop'){
+        localSubMode=msg.subMode;
+        const modeName=localSubMode==='vs'?'Versus':'Co-op';
+        if(!(G&&G.netRole==='guest'&&!G.over)){
+          this.setStatus(`✅ ¡Conectado con ${this.hostName||'Anfitrión'}! Esperando inicio (${modeName})...`,'ok');
+        }
+      }
+    }else if(msg.t==='round'){
+      this.applyRound(msg);
+    }else if(msg.t==='round_go'){
+      this.applyRoundGo(msg);
+    }else if(msg.t==='snap'){
+      this.applySnapshot(msg);
+    }else if(msg.t==='ev'&&msg.ev){
+      this.applyEvent(msg.ev);
+    }else if(msg.t==='pong'){
+      const sampleRtt=Math.max(1,performance.now()-Number(msg.c0||0));
+      if(sampleRtt>4000)return;
+      this.rttMs=this.rttMs?(this.rttMs*0.75+sampleRtt*0.25):sampleRtt;
+      this.jitterMs=this.jitterMs*0.75+Math.abs(sampleRtt-this.rttMs)*0.25;
+      if(G&&!G.paused&&!G.awaitingSync&&typeof msg.hGt==='number'){
+        const estHostGt=msg.hGt+sampleRtt*0.5;
+        this.clockDriftMs=estHostGt-G.t;
+        this.clockSynced=true;
+      }
+      this.updateBadge();
+    }
+  },
   async hostRoom(code,key){
-    const cleanCode=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+    const cleanCode=cleanRoomCode(code);
     const cleanKey=String(key||'').trim().slice(0,16);
     if(cleanCode.length<3){this.setStatus('El código de sala debe tener al menos 3 caracteres.','bad');return}
     if(cleanKey.length<3){this.setStatus('La clave debe tener al menos 3 caracteres.','bad');return}
     this.disconnect(true);
     this.role='host';this.roomCode=cleanCode;this.roomKey=cleanKey;
-    this.setStatus('Creando sala en línea...','');
+    this.setStatus('Preparando conexión segura...','');
     try{
-      this.setStatus('Preparando conexión segura...','');
       const [PeerCtor,iceServers]=await Promise.all([loadPeerJs(),loadIceServers()]);
+      if(this.role!=='host')return;
       const peer=await createGamePeer(PeerCtor,roomToPeerId(cleanCode),iceServers);
       this.peer=peer;
+      this.openTimer=setTimeout(()=>{
+        if(this.peer===peer&&!this.hostReady){
+          this.setStatus('⏳ Registrando la sala en PeerJS... Si tarda mucho, probá Reabrir sala.','');
+        }
+      },10000);
       peer.on('open',peerId=>{
+        if(this.openTimer){clearTimeout(this.openTimer);this.openTimer=null}
+        this.hostReady=true;this.activePeerCode=cleanCode;
         console.info('[Haunted Library NET] Anfitrión registrado en PeerJS:',peerId,'sala:',cleanCode);
-        this.setStatus(`Sala ${cleanCode} lista (Clave: ${cleanKey}). Esperando al compañero...`,'ok');
+        this.setStatus(`Sala ${cleanCode} abierta (Clave: ${cleanKey}). Esperando al compañero...`,'ok');
         if($('coopOv').style.display!=='none')renderCoopOverlay();
       });
       peer.on('connection',conn=>{
-        console.info('[Haunted Library NET] Invitado entrante desde PeerJS:',conn.peer);
+        if(conn.label==='fast'&&this.connected&&this.conn&&conn.peer===this.conn.peer){
+          this.fastConn=conn;
+          conn.on('data',msg=>this.onHostData(conn,msg));
+          conn.on('close',()=>{if(this.fastConn===conn)this.fastConn=null});
+          conn.on('error',()=>{if(this.fastConn===conn)this.fastConn=null});
+          return;
+        }
         conn.on('open',()=>{
           console.info('[Haunted Library NET] Canal de datos entrante abierto:',conn.peer,'ordenado:',conn.dataChannel&&conn.dataChannel.ordered);
-          this.setStatus('Canal de datos establecido. Validando invitado...','');
+          if(!this.connected)this.setStatus('Canal establecido. Validando invitado...','');
         });
-        conn.on('iceStateChanged',state=>console.info('[Haunted Library NET] ICE anfitrión:',state));
         conn.on('error',err=>console.error('[Haunted Library NET] Error en canal entrante:',err));
-        conn.on('data',msg=>{
-          if(!msg||typeof msg!=='object')return;
-          if(msg.t==='auth'){
-            const ok=this.handleAuth(conn,msg);
-            if(!ok)setTimeout(()=>{try{conn.close()}catch{}},250);
-            return;
-          }
-          if(conn!==this.conn)return;
-          if(msg.t==='in'){
-            const seq=Number(msg.seq)||0;
-            if(seq&&seq<=this.lastGuestInputSeq)return;
-            if(seq)this.lastGuestInputSeq=seq;
-            this.guestInputAt=performance.now();
-            this.guestIn=(msg.x||msg.y)?{x:+msg.x||0,y:+msg.y||0}:null;
-          }else if(msg.t==='sk'){
-            useSkill(+msg.n,1);
-          }else if(msg.t==='pause'){
-            setPaused(Boolean(msg.val));
-          }else if(msg.t==='round_ready'){
-            if(Number(msg.roundId)>=this.roundSeq){
-              this.setStatus('✅ El invitado cargó y sincronizó la partida.','ok');
-              console.info('[Haunted Library NET] Invitado listo para jugar. Ronda:',msg.roundId);
-            }
-          }
-        });
+        conn.on('data',msg=>this.onHostData(conn,msg));
         conn.on('close',()=>{
           if(conn===this.conn){
+            if(this.fastConn){try{this.fastConn.close()}catch{} this.fastConn=null;}
             this.conn=null;this.connected=false;this.guestIn=null;
             this.setStatus('El compañero se desconectó. Esperando reconexión...','bad');
             if($('coopOv').style.display!=='none')renderCoopOverlay();
@@ -6503,13 +6825,22 @@ const NET={
       peer.on('disconnected',()=>{
         console.warn('[Haunted Library NET] Anfitrión perdió señalización con PeerJS; intentando reconectar.');
         if(this.peer===peer&&this.role==='host'){
-          this.setStatus('Se perdió el servidor de salas. Intentando reconectar...','bad');
+          this.setStatus('Se perdió el servidor de salas. Reconectando...','bad');
           try{peer.reconnect()}catch(err){console.error('[Haunted Library NET] No se pudo reconectar:',err)}
         }
       });
       peer.on('error',err=>{
-        console.error('[Haunted Library NET] Error PeerJS anfitrión:',{type:err&&err.type,message:err&&err.message,id:peer.id,room:cleanCode});
-        const msg=err&&err.type==='unavailable-id'?'Ese código de sala ya está ocupado. Generá otro código.':`Error del servidor de salas: ${(err&&err.type)||'conexión'}`;
+        const et=(err&&err.type)||'';
+        if(this.role==='host'&&(et==='peer-unavailable'||et==='webrtc')){
+          console.warn('[Haunted Library NET] Aviso no fatal en sala anfitrión:',et,err);
+          return;
+        }
+        if(this.peer===peer&&this.role==='host'&&(et==='network'||et==='disconnected'||et==='server-error'||et==='socket-error')){
+          this.setStatus('⚠️ Señalización inestable. Intentando reconectar sala...','bad');
+          try{if(!peer.destroyed)peer.reconnect();return}catch{}
+        }
+        console.error('[Haunted Library NET] Error PeerJS anfitrión:',{type:et,message:err&&err.message,id:peer.id,room:cleanCode});
+        const msg=et==='unavailable-id'?'Ese código de sala ya está ocupado. Generá otro código.':`Error del servidor de salas: ${et||'conexión'}`;
         this.disconnect(true);
         this.setStatus(msg,'bad');
         if($('coopOv').style.display!=='none')renderCoopOverlay();
@@ -6517,73 +6848,42 @@ const NET={
     }catch(err){
       console.error('[Haunted Library NET] No se pudo iniciar sala:',err);
       this.disconnect(true);
-      this.setStatus(err&&String(err.message||'').includes('TURN')?'No se pudieron cargar los servidores TURN. Revisá la URL/API key de TURN.':'No se pudo conectar al servidor de salas. Revisá tu internet.','bad');
+      this.setStatus('No se pudo conectar al servidor de salas. Revisá tu internet.','bad');
     }
   },
-  async joinRoom(code,key){
-    const cleanCode=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+  async joinRoom(code,key,attempt=1){
+    const cleanCode=cleanRoomCode(code);
     const cleanKey=String(key||'').trim().slice(0,16);
     if(cleanCode.length<3){this.setStatus('Escribí el código de sala.','bad');return}
     if(cleanKey.length<3){this.setStatus('Escribí la clave de la sala.','bad');return}
     this.disconnect(true);
-    this.role='guest';this.roomCode=cleanCode;this.joinCode=cleanCode;this.joinKey=cleanKey;
-    this.setStatus(`Conectando a la sala ${cleanCode}...`,'');
+    this.role='guest';this.roomCode=cleanCode;this.joinCode=cleanCode;this.joinKey=cleanKey;this.joinAttempt=attempt;
+    this.setStatus(attempt>1?`⏳ Buscando sala ${cleanCode} (intento ${attempt}/3)...`:`Conectando a la sala ${cleanCode}...`,'');
     try{
-      this.setStatus('Preparando conexión segura...','');
       const [PeerCtor,iceServers]=await Promise.all([loadPeerJs(),loadIceServers()]);
+      if(this.role!=='guest')return;
       const peer=await createGamePeer(PeerCtor,undefined,iceServers);
       this.peer=peer;
       peer.on('open',guestPeerId=>{
         const targetPeerId=roomToPeerId(cleanCode);
-        console.info('[Haunted Library NET] Invitado registrado:',guestPeerId,'conectando con anfitrión:',targetPeerId,'sala:',cleanCode);
-        const conn=peer.connect(targetPeerId,{reliable:false});
+        console.info('[Haunted Library NET] Invitado:',guestPeerId,'-> anfitrión:',targetPeerId,'intento:',attempt);
+        const conn=peer.connect(targetPeerId,{label:'ctrl',reliable:true});
         this.conn=conn;
-        const connectTimer=setTimeout(()=>{
+        this.connTimer=setTimeout(()=>{
           if(!conn.open&&this.conn===conn&&this.role==='guest'){
-            console.error('[Haunted Library NET] Timeout esperando canal de datos. Sala destino:',targetPeerId);
-            this.setStatus('No se pudo abrir el canal con el anfitrión. Confirmá que siga dentro de la sala y que el código sea correcto.','bad');
+            console.error('[Haunted Library NET] Timeout esperando canal de datos:',targetPeerId);
+            this.setStatus('No se pudo abrir el canal con el anfitrión. Confirmá que la sala siga abierta.','bad');
           }
-        },15000);
+        },14000);
         conn.on('open',()=>{
-          clearTimeout(connectTimer);
-          console.info('[Haunted Library NET] Canal de datos con anfitrión abierto:',conn.peer,'ordenado:',conn.dataChannel&&conn.dataChannel.ordered);
-          this.setStatus('Canal de datos establecido. Validando sala...','');
+          if(this.connTimer){clearTimeout(this.connTimer);this.connTimer=null}
+          console.info('[Haunted Library NET] Canal de control abierto:',conn.peer,'ordenado:',conn.dataChannel&&conn.dataChannel.ordered);
           this.setStatus('Validando clave...','');
           conn.send({t:'auth',key:cleanKey,name:save.playerName||'Jugador 2'});
         });
-        conn.on('iceStateChanged',state=>console.info('[Haunted Library NET] ICE invitado:',state));
-        conn.on('error',err=>{
-          clearTimeout(connectTimer);
-          console.error('[Haunted Library NET] Error del canal invitado:',err);
-        });
-        conn.on('data',msg=>{
-          if(!msg||typeof msg!=='object')return;
-          if(msg.t==='auth_ok'){
-            this.connected=true;this.hostName=msg.hostName||'Anfitrión';
-            len=msg.len||len;hint=typeof msg.hint==='boolean'?msg.hint:hint;
-            if(msg.diffKey&&DIFFS[msg.diffKey])diffKey=msg.diffKey;
-            this.setStatus(
-              G&&G.netRole==='guest'&&!G.over
-                ?'✅ Partida recibida. Sincronizando...'
-                :`✅ ¡Conectado con ${this.hostName}! Esperando que inicie la partida...`,
-              'ok'
-            );
-            if($('coopOv').style.display!=='none')renderCoopOverlay();
-          }else if(msg.t==='auth_err'){
-            const rsn=msg.reason||'Clave incorrecta.';
-            this.disconnect(true);
-            this.setStatus('❌ '+rsn,'bad');
-            if($('coopOv').style.display!=='none')renderCoopOverlay();
-          }else if(msg.t==='round'){
-            this.applyRound(msg);
-          }else if(msg.t==='snap'){
-            this.applySnapshot(msg);
-          }else if(msg.t==='ev'&&msg.ev){
-            this.applyEvent(msg.ev);
-          }
-        });
+        conn.on('data',msg=>this.onGuestData(msg));
         conn.on('close',()=>{
-          if(this.connected){
+          if(conn===this.conn&&this.connected){
             this.disconnect(true);
             if(G&&!G.over){
               G.over=true;
@@ -6596,21 +6896,32 @@ const NET={
           }
         });
         conn.on('error',()=>{
-          this.disconnect(true);
-          this.setStatus('No se pudo conectar con la sala.','bad');
-          if($('coopOv').style.display!=='none')renderCoopOverlay();
+          if(conn===this.conn&&this.role==='guest'){
+            this.disconnect(true);
+            this.setStatus('No se pudo conectar con la sala.','bad');
+            if($('coopOv').style.display!=='none')renderCoopOverlay();
+          }
         });
       });
       peer.on('disconnected',()=>{
-        console.warn('[Haunted Library NET] Invitado perdió señalización con PeerJS; intentando reconectar.');
         if(this.peer===peer&&this.role==='guest'){
-          this.setStatus('Se perdió el servidor de salas. Intentando reconectar...','bad');
-          try{peer.reconnect()}catch(err){console.error('[Haunted Library NET] No se pudo reconectar invitado:',err)}
+          this.setStatus('Se perdió el servidor de salas. Reconectando...','bad');
+          try{peer.reconnect()}catch{}
         }
       });
       peer.on('error',err=>{
-        console.error('[Haunted Library NET] Error PeerJS invitado:',{type:err&&err.type,message:err&&err.message,id:peer.id,target:roomToPeerId(cleanCode),room:cleanCode});
-        const msg=err&&err.type==='peer-unavailable'?'Peer Unavailable: el servidor no encuentra al anfitrión. Verificá que la sala siga abierta y que el código sea idéntico.':`Error de conexión: ${(err&&err.type)||'red'}`;
+        const et=(err&&err.type)||'';
+        console.error('[Haunted Library NET] Error PeerJS invitado:',{type:et,message:err&&err.message,target:roomToPeerId(cleanCode),attempt});
+        if(et==='peer-unavailable'&&!this.connected&&attempt<3){
+          this.disconnect(true);
+          this.role='guest';this.roomCode=cleanCode;this.joinCode=cleanCode;this.joinKey=cleanKey;
+          this.setStatus(`⏳ Sala ${cleanCode} aún no responde (reintento ${attempt+1}/3)...`,'');
+          this.retryTimer=setTimeout(()=>this.joinRoom(cleanCode,cleanKey,attempt+1),this.retryDelayMs);
+          return;
+        }
+        const msg=et==='peer-unavailable'
+          ?`Sala "${cleanCode}" no encontrada después de 3 intentos. Verificá que el anfitrión siga dentro de la sala y que el código sea idéntico.`
+          :`Error de conexión: ${et||'red'}`;
         this.disconnect(true);
         this.setStatus('❌ '+msg,'bad');
         if($('coopOv').style.display!=='none')renderCoopOverlay();
@@ -6618,14 +6929,19 @@ const NET={
     }catch(err){
       console.error('[Haunted Library NET] No se pudo iniciar unión a sala:',err);
       this.disconnect(true);
-      this.setStatus(err&&String(err.message||'').includes('TURN')?'No se pudieron cargar los servidores TURN. Revisá la URL/API key de TURN.':'No se pudo cargar la conexión en línea. Revisá tu internet.','bad');
+      this.setStatus('No se pudo cargar la conexión en línea. Revisá tu internet.','bad');
     }
   },
-  sendRound(){
+  beginRoundSync(){
     if(this.role!=='host'||!this.connected||!G)return;
-    this.snapshotCache=Object.create(null);
+    if(this.syncTimer){clearInterval(this.syncTimer);this.syncTimer=null}
+    if(this.syncTimeoutTimer){clearTimeout(this.syncTimeoutTimer);this.syncTimeoutTimer=null}
+    this.stateVer=0;this.guestAckVer=0;
+    this.fieldSig=Object.create(null);this.fieldVer=Object.create(null);
     const roundId=++this.roundSeq;
-    this.send({
+    G.awaitingSync=true;G.syncRoundId=roundId;G.countdownUntil=0;G.countdownTotal=0;G.lastCdBeep=0;
+    G.freeze=1e12;G.alarm=1e12;
+    const payload={
       t:'round',roundId,
       r:G.r,tier:G.tier,len,hint,diffKey,vs:Boolean(G.vs),mapIdx:G.mapIdx??(G.r%MAPS.length),w:G.w,
       p1Word:G.players[0]?G.players[0].word:G.w,
@@ -6638,15 +6954,74 @@ const NET={
       p1Name:G.players[0].name,p2Name:G.players[1].name,
       webs:G.webs,hideSpots:G.hideSpots,L:G.L,items:G.items,
       puzzles:G.puzzles,hintLeft:G.hintLeft,
-      alarm:G.alarm,freeze:G.freeze,tNow:G.t
+      alarmDelayMs:G.alarmDelayMs||7000,
+      alarm:1e12,freeze:1e12,tNow:Math.round(G.t)
+    };
+    this.lastRoundPayload=payload;
+    this.send(payload);
+    this.setStatus('⏳ Sincronizando partida con invitado...','');
+    this.syncTimer=setInterval(()=>{
+      if(this.role==='host'&&this.connected&&G&&G.awaitingSync&&G.syncRoundId===roundId){
+        this.send(payload);
+      }else if(this.syncTimer){clearInterval(this.syncTimer);this.syncTimer=null}
+    },700);
+    this.syncTimeoutTimer=setTimeout(()=>{
+      if(this.role==='host'&&G&&G.awaitingSync&&G.syncRoundId===roundId){
+        this.launchSyncedRound(roundId);
+      }
+    },3500);
+  },
+  sendRound(){this.beginRoundSync()},
+  launchSyncedRound(roundId){
+    if(this.syncTimer){clearInterval(this.syncTimer);this.syncTimer=null}
+    if(this.syncTimeoutTimer){clearTimeout(this.syncTimeoutTimer);this.syncTimeoutTimer=null}
+    if(!G||(G.syncRoundId&&G.syncRoundId!==roundId)||(!G.awaitingSync&&G.countdownUntil>G.t))return;
+    const cdMs=1800;
+    const halfRtt=Math.min(350,Math.round((this.rttMs||60)*0.5));
+    const delayMs=G.alarmDelayMs||7000;
+    G.awaitingSync=false;
+    G.countdownTotal=cdMs;
+    G.countdownUntil=G.t+cdMs;
+    G.freeze=G.t+cdMs;
+    G.alarm=G.t+cdMs+delayMs;
+    G.lastCdBeep=4;
+    const guestCd=Math.max(250,cdMs-halfRtt);
+    this.send({
+      t:'round_go',roundId,
+      gt:Math.round(G.t),
+      cdMs:guestCd,totalMs:cdMs,alarmDelayMs:delayMs
     });
+    this.setStatus('✅ ¡Partida sincronizada! ¡A jugar!','ok');
+  },
+  applyRoundGo(msg){
+    if(!G)return;
+    const rId=Number(msg.roundId)||0;
+    if(rId&&this.lastAppliedRoundSeq&&rId<this.lastAppliedRoundSeq)return;
+    const halfRtt=Math.min(350,Math.round((this.rttMs||60)*0.5));
+    if(typeof msg.gt==='number'){G.t=msg.gt+halfRtt;this.clockDriftMs=0}
+    const remCd=Math.max(180,Number(msg.cdMs)||1500);
+    const delayMs=Number(msg.alarmDelayMs)||G.alarmDelayMs||7000;
+    G.awaitingSync=false;
+    G.countdownTotal=Number(msg.totalMs)||1800;
+    G.countdownUntil=G.t+remCd;
+    G.freeze=G.t+remCd;
+    G.alarm=G.t+remCd+delayMs;
+    G.lastCdBeep=4;
+    this.lastSnapRecvAt=performance.now();
+    this.setStatus('✅ ¡Sincronizados! ¡Comienza la ronda!','ok');
   },
   applyRound(msg){
     const incomingRoundId=Number(msg.roundId)||0;
-    if(incomingRoundId&&incomingRoundId<=this.lastAppliedRoundSeq)return;
+    if(incomingRoundId&&incomingRoundId<this.lastAppliedRoundSeq)return;
+    if(incomingRoundId&&incomingRoundId===this.lastAppliedRoundSeq&&G&&G.netRole==='guest'){
+      if(G.awaitingSync)this.send({t:'round_ready',roundId:incomingRoundId});
+      return;
+    }
     if(incomingRoundId)this.lastAppliedRoundSeq=incomingRoundId;
-    this.lastAppliedSnapSeq=0;
+    this.lastAppliedSnapSeq=0;this.lastStateVer=0;this.lastSentAck=0;
+    this.snapBuf=[];this.lastSnapRecvAt=performance.now();this.hudSig='';
     clearTimers();capturingAction=null;
+    mobileWordLastKey=null;mobileWordExpanded=true;mobileWordAutoHidePending=false;mobileWordWasMoving=false;
     playMode='online';
     const isVs=Boolean(msg.vs);
     localSubMode=isVs?'vs':'coop';
@@ -6660,6 +7035,7 @@ const NET={
     const mIdx=(msg.mapIdx||0)%MAPS.length;
     const mapObj=MAPS[mIdx];
     curMap=mapObj.rows;
+    const waitSync=incomingRoundId>0;
     if(!G||G.netRole!=='guest'||G.vs!==isVs){
       G={
         deck:[],baseDiff,diff:tierDiff(baseDiff,msg.tier||0),mods:{...mods},
@@ -6673,7 +7049,11 @@ const NET={
         hintLeft:msg.hintLeft??hintMaxFor((msg.w||'').length),
         danceStart:0,danceUntil:0,shakeMag:0,shakeUntil:0,pendingAction:null,
         lightBoostUntil:0,ghostFrozenUntil:0,ghostStunUntil:0,ghostSlowUntil:0,bootsUntil:0,magnetUntil:0,cloakUntil:0,
-        flashUntil:0,hushSpeedUntil:0,flashLeft:3,skillCd:{4:0,5:0},alarm:msg.alarm||8000,freeze:msg.freeze||0,
+        flashUntil:0,hushSpeedUntil:0,flashLeft:3,skillCd:{4:0,5:0},
+        alarmDelayMs:msg.alarmDelayMs||7000,
+        alarm:waitSync?1e12:(msg.alarm||8000),
+        freeze:waitSync?1e12:(msg.freeze||0),
+        awaitingSync:waitSync,countdownUntil:0,countdownTotal:0,lastCdBeep:0,
         awake:false,wake:0,noise:0,gs:baseDiff.ghostBase,tele:0,lungeEnd:0
       };
       attachPlayerProxies(G);
@@ -6684,7 +7064,10 @@ const NET={
       G.t=msg.tNow||G.t;G.webs=msg.webs||[];G.hideSpots=msg.hideSpots||[];
       G.puzzles=msg.puzzles||[];
       G.hintLeft=msg.hintLeft??hintMaxFor((msg.w||'').length);
-      G.alarm=msg.alarm||G.alarm;G.freeze=msg.freeze||0;
+      G.alarmDelayMs=msg.alarmDelayMs||7000;
+      G.alarm=waitSync?1e12:(msg.alarm||G.alarm);
+      G.freeze=waitSync?1e12:(msg.freeze||0);
+      G.awaitingSync=waitSync;G.countdownUntil=0;G.countdownTotal=0;G.lastCdBeep=0;
       G.hazards=[];G.trails=[];G.particles=[];G.dust=[];
       G.awake=false;G.wake=0;G.noise=0;G.danceStart=0;G.danceUntil=0;
       G.ghostFrozenUntil=0;G.ghostStunUntil=0;G.ghostSlowUntil=0;G.bootsUntil=0;G.cloakUntil=0;
@@ -6695,6 +7078,10 @@ const NET={
     G.slots=Array(G.w.length).fill('');
     G.L=(msg.L||[]).map(l=>({...l}));
     G.items=(msg.items||[]).map(it=>({...it}));
+    if(typeof prefetchWordImage==='function'){
+      prefetchWordImage(w1);
+      if(w2)prefetchWordImage(w2);
+    }
     const p1A=msg.p1Alt||(isVs?{x:7,y:5}:{x:AX,y:AY});
     const p2A=msg.p2Alt||(isVs?{x:11,y:5}:{x:AX,y:AY});
     const p1=makePlayer(0,msg.p1Name||this.hostName||'J1',isVs?p1A.x:AX-0.45,isVs?p1A.y:AY);
@@ -6708,25 +7095,26 @@ const NET={
     G.motes=Array.from({length:24},()=>({x:Math.random()*LOGICAL_W,y:Math.random()*LOGICAL_H,vx:(Math.random()-.5)*9,vy:-3-Math.random()*7,r:.8+Math.random()*1.4,ph:Math.random()*6.28,warm:Math.random()<.72}));
     this.targetSnap=null;
     renderControlBoxes();
+    if(typeof syncMobileGameLayout==='function')syncMobileGameLayout(true);
     resizeCanvas();
     say(isVs?`⚔️ ¡Versus en línea contra ${G.players[0].name}!`:`🌐 Nivel ${G.r+1} en línea con ${G.players[0].name}!`);
     hud();
-    // Confirma que el invitado ya construyó el escenario y está listo para recibir estados.
     this.send({t:'round_ready',roundId:incomingRoundId});
-    this.setStatus('✅ Partida cargada. Sincronizando movimientos...','ok');
+    this.setStatus('✅ Partida cargada. Sincronizando inicio...','ok');
   },
   hostTick(now){
     if(this.role!=='host'||!this.connected||!G)return;
-    // 20 snapshots/s: la interpolación del invitado completa los cuadros intermedios.
-    // Si dejan de llegar entradas, soltar el movimiento para evitar que el jugador siga andando.
     if(this.guestInputAt&&now-this.guestInputAt>220){this.guestIn=null;this.guestInputAt=0;}
     if(now-this.lastSnapAt<50)return;
+    const ch=(this.fastConn&&this.fastConn.open)?this.fastConn:this.conn;
+    if(!ch||!ch.open)return;
+    if(this.isChannelBackedUp(ch)){this.droppedSnapshots=(this.droppedSnapshots||0)+1;return}
     this.lastSnapAt=now;
     const snapshot={
       t:'snap',seq:++this.snapshotSeq,gt:Math.round(G.t),
       lives:G.lives,score:G.score,r:G.r,tier:G.tier,vs:Boolean(G.vs),
       awake:G.awake,wake:G.wake,noise:+G.noise.toFixed(1),
-      paused:G.paused,over:G.over,hit:G.hit,freeze:G.freeze,
+      paused:G.paused,over:G.over,hit:G.hit,freeze:G.freeze,awaitingSync:Boolean(G.awaitingSync),
       danceStart:G.danceStart,danceUntil:G.danceUntil,
       lungeEnd:G.lungeEnd,tele:G.tele,
       lightBoostUntil:G.lightBoostUntil,ghostFrozenUntil:G.ghostFrozenUntil,ghostStunUntil:G.ghostStunUntil,ghostSlowUntil:G.ghostSlowUntil,
@@ -6738,11 +7126,10 @@ const NET={
         Math.round(pl.rollStart),Math.round(pl.rollUntil),Math.round(pl.invulnUntil),Math.round(pl.rollCdUntil),
         +pl.rollDx.toFixed(2),pl.hiding?1:0,pl.hideSpot?G.hideSpots.indexOf(pl.hideSpot):-1,
         Math.round(pl.hideEnergy),Math.round(pl.hideCdUntil),Math.round(pl.slowUntil),Math.round(pl.dodgeBoostUntil),
-        pl.flashLeft??3,Math.round(pl.flashCdUntil||0),Math.round(pl.bootsUntil||0),Math.round(pl.cloakUntil||0)
+        pl.flashLeft??3,Math.round(pl.flashCdUntil||0),Math.round(pl.bootsUntil||0),Math.round(pl.cloakUntil||0),
+        +(pl.rollDy||0).toFixed(2),Math.round(pl.stunUntil||0),Math.round(pl.spawnSafeUntil||0)
       ])
     };
-    // Estos grupos cambian mucho menos que las posiciones. Se envían solo
-    // cuando su contenido cambia; el invitado conserva la última copia válida.
     const changedFields={
       pzStates:(G.puzzles||[]).map(pz=>pz.type==='sync'?Boolean(pz.unlocked):Boolean(pz.open)),
       vsSt:G.vs?G.players.map(pl=>({word:pl.word||'',slots:pl.slots||[],wordsDone:pl.wordsDone||0,lives:pl.lives??3,stunUntil:Math.round(pl.stunUntil||0),spawnSafeUntil:Math.round(pl.spawnSafeUntil||0),hintLeft:pl.hintLeft??hintMaxFor((pl.word||'').length)})):null,
@@ -6751,15 +7138,20 @@ const NET={
       items:G.items,
       hazards:G.hazards
     };
-    if(!this.snapshotCache)this.snapshotCache=Object.create(null);
+    if(!this.fieldSig)this.fieldSig=Object.create(null);
+    if(!this.fieldVer)this.fieldVer=Object.create(null);
     for(const [key,value] of Object.entries(changedFields)){
       let signature;
-      try{signature=JSON.stringify(value??null)}catch(_){signature='';}
-      if(this.snapshotCache[key]!==signature){
+      try{signature=JSON.stringify(value??null)}catch(_){signature=''}
+      if(this.fieldSig[key]!==signature){
+        this.fieldSig[key]=signature;
+        this.fieldVer[key]=++this.stateVer;
+      }
+      if((this.fieldVer[key]||0)>this.guestAckVer){
         snapshot[key]=value;
-        this.snapshotCache[key]=signature;
       }
     }
+    snapshot.sv=this.stateVer;
     this.send(snapshot);
   },
   applySnapshot(s){
@@ -6767,7 +7159,19 @@ const NET={
     const snapSeq=Number(s.seq)||0;
     if(snapSeq&&snapSeq<=this.lastAppliedSnapSeq)return;
     if(snapSeq)this.lastAppliedSnapSeq=snapSeq;
-    if(typeof s.gt==='number'&&Math.abs(G.t-s.gt)>180)G.t=s.gt;
+    const now=performance.now();
+    this.lastSnapRecvAt=now;
+    if(typeof s.sv==='number'&&s.sv>this.lastStateVer)this.lastStateVer=s.sv;
+    if(s.awaitingSync){
+      G.awaitingSync=true;
+    }else if(G.awaitingSync&&typeof s.awaitingSync==='boolean'&&!s.awaitingSync){
+      G.awaitingSync=false;
+    }
+    if(typeof s.gt==='number'&&!G.awaitingSync){
+      const est=s.gt+(this.rttMs?this.rttMs*0.5:30);
+      this.clockDriftMs=est-G.t;
+      if(Math.abs(this.clockDriftMs)>260){G.t=est;this.clockDriftMs=0}
+    }
     G.lives=s.lives;G.score=s.score;G.r=s.r;G.tier=s.tier;
     if(typeof s.vs==='boolean'){G.vs=s.vs;G.coop=!s.vs}
     G.awake=s.awake;G.wake=s.wake;G.noise=s.noise;
@@ -6776,7 +7180,11 @@ const NET={
       $('pauseOv').style.display=s.paused?'flex':'none';
       $('btnPause').textContent=s.paused?'▶️':'⏸️';
     }
-    G.hit=s.hit;G.freeze=s.freeze;G.danceStart=s.danceStart;G.danceUntil=s.danceUntil;
+    G.hit=s.hit;
+    if(!G.countdownUntil||G.t>=G.countdownUntil){
+      if(!(s.freeze>1e10&&!G.awaitingSync))G.freeze=s.freeze;
+    }
+    G.danceStart=s.danceStart;G.danceUntil=s.danceUntil;
     G.lungeEnd=s.lungeEnd;G.tele=s.tele;
     G.lightBoostUntil=s.lightBoostUntil;G.ghostFrozenUntil=s.ghostFrozenUntil;G.ghostStunUntil=s.ghostStunUntil;G.ghostSlowUntil=s.ghostSlowUntil||0;
     G.bootsUntil=s.bootsUntil;G.magnetUntil=s.magnetUntil;G.cloakUntil=s.cloakUntil;
@@ -6802,31 +7210,52 @@ const NET={
     if(Array.isArray(s.L))G.L=s.L;
     if(Array.isArray(s.items))G.items=s.items;
     if(Array.isArray(s.hazards))G.hazards=s.hazards;
+    const localIdx=getLocalPlayerIdx();
     if(Array.isArray(s.pls)){
       s.pls.forEach((arr,idx)=>{
         const pl=G.players[idx];if(!pl||!arr)return;
         pl.tx=arr[0];pl.ty=arr[1];
-        // El personaje local del invitado se corrige en guestTick para evitar teletransportes.
-        if(idx!==getLocalPlayerIdx()&&pl.tx!==undefined&&Math.hypot(pl.x-pl.tx,pl.y-pl.ty)>1.8){pl.x=pl.tx;pl.y=pl.ty}
+        if(idx!==localIdx&&pl.tx!==undefined&&Math.hypot(pl.x-pl.tx,pl.y-pl.ty)>1.8){pl.x=pl.tx;pl.y=pl.ty}
         pl.dir=arr[2];pl.f=arr[3];pl.moving=Boolean(arr[4]);pl.carry=arr[5]||null;
-        pl.rollStart=arr[6];pl.rollUntil=arr[7];pl.invulnUntil=arr[8];pl.rollCdUntil=arr[9];
-        pl.rollDx=arr[10];pl.hiding=Boolean(arr[11]);pl.hideSpot=arr[12]>=0?G.hideSpots[arr[12]]||null:null;
+        const keepPredRoll=idx===localIdx&&G.t<(pl.rollUntil||0)&&arr[7]<(pl.rollStart||0);
+        if(!keepPredRoll){
+          pl.rollStart=arr[6];pl.rollUntil=arr[7];pl.invulnUntil=arr[8];pl.rollCdUntil=arr[9];
+          pl.rollDx=arr[10];
+          if(typeof arr[21]==='number')pl.rollDy=arr[21];
+        }
+        pl.hiding=Boolean(arr[11]);pl.hideSpot=arr[12]>=0?G.hideSpots[arr[12]]||null:null;
         pl.hideEnergy=arr[13];pl.hideCdUntil=arr[14];pl.slowUntil=arr[15];pl.dodgeBoostUntil=arr[16];
         if(typeof arr[17]==='number')pl.flashLeft=arr[17];
         if(typeof arr[18]==='number')pl.flashCdUntil=arr[18];
         if(typeof arr[19]==='number')pl.bootsUntil=arr[19];
         if(typeof arr[20]==='number')pl.cloakUntil=arr[20];
+        if(typeof arr[22]==='number')pl.stunUntil=arr[22];
+        if(typeof arr[23]==='number')pl.spawnSafeUntil=arr[23];
       });
     }
     if(s.g){G.g.sx=s.g.x;G.g.sy=s.g.y;G.g.tx=s.g.tx;G.g.ty=s.g.ty;G.g.d=s.g.d;G.g.confused=s.g.confused}
+    this.snapBuf.push({
+      t:now,
+      gx:s.g?s.g.x:G.g.x,gy:s.g?s.g.y:G.g.y,
+      p0x:s.pls&&s.pls[0]?s.pls[0][0]:(G.players[0]?G.players[0].x:AX),
+      p0y:s.pls&&s.pls[0]?s.pls[0][1]:(G.players[0]?G.players[0].y:AY)
+    });
+    if(this.snapBuf.length>6)this.snapBuf.shift();
     this.targetSnap=s;
-    hud();
+    const hKey=[
+      G.score,G.lives,G.r,G.tier,G.vs?1:0,G.hintLeft,G.flashLeft,
+      (G.slots||[]).join(''),G.players.map(p=>`${p.carry||''}:${p.wordsDone||0}:${p.lives??0}`).join('|'),
+      Boolean(s.L||s.vsSt||s.items)
+    ].join('/');
+    if(hKey!==this.hudSig){this.hudSig=hKey;hud()}
   },
   applyEvent(ev){
     if(ev.k==='sfx'){
       if(ev.s&&SFX[ev.s])SFX[ev.s]();
       if(ev.n)spawnParticles(ev.px,ev.py,ev.col||'#ffe07d',ev.n,ev.sp||50);
       if(ev.txt)addFloat(ev.px,ev.py,ev.txt,ev.fc||'#ffe07d');
+      if(ev.shake)shake(ev.shake,ev.shakeDur||220);
+      if(ev.say)say(ev.say);
     }else if(ev.k==='endVs'){
       if(G){
         G.over=true;
@@ -6837,53 +7266,88 @@ const NET={
       menuTimer=setTimeout(()=>menu(`🏆 ¡Ganó ${ev.winner||'Ganador'}!`,ev.summary||''),1500);
     }else if(ev.k==='end'){
       if(G){G.over=true;if(ev.win)SFX.win();else SFX.lose();}
-      setTimeout(()=>goMenu(),1500);
+      const title=ev.win?'¡Ganaron! 🏆':'Game over 👻';
+      const detail=(ev.summary?ev.summary+' · ':'')+'Esperando nueva partida del anfitrión.';
+      menuTimer=setTimeout(()=>menu(title,detail),1500);
     }
   },
   guestTick(dt,now){
     if(this.role!=='guest'||!G)return;
-    const frameBlend=1-Math.exp(-Math.max(0,dt)/55);
     const localIdx=getLocalPlayerIdx();
-
-    // El anfitrión se interpola normalmente; el invitado predice su propio movimiento.
-    for(let i=0;i<G.players.length;i++){
-      if(i===localIdx)continue;
-      const pl=G.players[i];
-      if(pl&&typeof pl.tx==='number'){
-        pl.x+=(pl.tx-pl.x)*frameBlend;
-        pl.y+=(pl.ty-pl.y)*frameBlend;
-      }
+    if(!G.paused&&!G.over&&this.clockDriftMs){
+      const corr=Math.max(-dt*0.14,Math.min(dt*0.14,this.clockDriftMs*0.12));
+      G.t+=corr;
+      this.clockDriftMs-=corr;
     }
 
-    if(typeof G.g.sx==='number'){
-      const ghostBlend=1-Math.exp(-Math.max(0,dt)/70);
-      G.g.x+=(G.g.sx-G.g.x)*ghostBlend;
-      G.g.y+=(G.g.sy-G.g.y)*ghostBlend;
+    // Interpolación por buffer temporal para anfitrión y fantasma.
+    const hostPl=G.players[localIdx===0?1:0];
+    if(this.snapBuf.length>=2){
+      const delay=Math.max(55,Math.min(115,48+this.jitterMs*1.8));
+      const rt=now-delay;
+      let a=this.snapBuf[0],b=this.snapBuf[this.snapBuf.length-1];
+      if(rt<=a.t){b=a;}
+      else if(rt>=b.t){a=this.snapBuf[this.snapBuf.length-2];}
+      else{
+        for(let i=0;i<this.snapBuf.length-1;i++){
+          if(this.snapBuf[i].t<=rt&&this.snapBuf[i+1].t>=rt){a=this.snapBuf[i];b=this.snapBuf[i+1];break}
+        }
+      }
+      const span=Math.max(1,b.t-a.t);
+      const u=rt>=b.t?Math.min(1.6,1+(rt-b.t)/span):Math.max(0,Math.min(1,(rt-a.t)/span));
+      if(hostPl&&localIdx!==0&&Math.hypot(b.p0x-a.p0x,b.p0y-a.p0y)<2.2){
+        hostPl.x=a.p0x+(b.p0x-a.p0x)*u;
+        hostPl.y=a.p0y+(b.p0y-a.p0y)*u;
+      }else if(hostPl&&typeof hostPl.tx==='number'){
+        const fb=1-Math.exp(-Math.max(0,dt)/55);
+        hostPl.x+=(hostPl.tx-hostPl.x)*fb;hostPl.y+=(hostPl.ty-hostPl.y)*fb;
+      }
+      if(Math.hypot(b.gx-a.gx,b.gy-a.gy)<2.2){
+        G.g.x=a.gx+(b.gx-a.gx)*u;
+        G.g.y=a.gy+(b.gy-a.gy)*u;
+      }else if(typeof G.g.sx==='number'){
+        const gb=1-Math.exp(-Math.max(0,dt)/70);
+        G.g.x+=(G.g.sx-G.g.x)*gb;G.g.y+=(G.g.sy-G.g.y)*gb;
+      }
+    }else{
+      const frameBlend=1-Math.exp(-Math.max(0,dt)/55);
+      for(let i=0;i<G.players.length;i++){
+        if(i===localIdx)continue;
+        const pl=G.players[i];
+        if(pl&&typeof pl.tx==='number'){pl.x+=(pl.tx-pl.x)*frameBlend;pl.y+=(pl.ty-pl.y)*frameBlend;}
+      }
+      if(typeof G.g.sx==='number'){
+        const ghostBlend=1-Math.exp(-Math.max(0,dt)/70);
+        G.g.x+=(G.g.sx-G.g.x)*ghostBlend;G.g.y+=(G.g.sy-G.g.y)*ghostBlend;
+      }
     }
 
     const v=G.paused||G.over?null:getGuestInputVec();
     const local=G.players[localIdx];
     const predicted=local?predictGuestMovement(dt,local,v):false;
 
-    // Reconciliación: correcciones pequeñas se absorben gradualmente; solo se
-    // hace un ajuste directo cuando la diferencia indica una desincronización grande.
     if(local&&typeof local.tx==='number'&&typeof local.ty==='number'){
       const dx=local.tx-local.x,dy=local.ty-local.y;
       const distance=Math.hypot(dx,dy);
-      if(distance>1.65){
-        local.x=local.tx;local.y=local.ty;
-        local.vx=0;local.vy=0;
+      if(distance>1.75){
+        local.x=local.tx;local.y=local.ty;local.vx=0;local.vy=0;
       }else{
         const correctionBlend=1-Math.exp(-Math.max(0,dt)/(predicted?145:65));
-        local.x+=dx*correctionBlend;
-        local.y+=dy*correctionBlend;
+        local.x+=dx*correctionBlend;local.y+=dy*correctionBlend;
       }
     }
 
+    if(!G.paused&&!G.over&&!G.awaitingSync&&this.lastSnapRecvAt&&now-this.lastSnapRecvAt>2200&&now-this.lastResyncReqAt>2200){
+      this.lastResyncReqAt=now;
+      this.send({t:'resync_req'});
+    }
+
     const key=v?`${v.x.toFixed(2)},${v.y.toFixed(2)}`:'0,0';
-    if(key!==this.lastInKey||(v&&now-this.lastInAt>=33)){
+    const ackPending=this.lastStateVer>this.lastSentAck&&now-this.lastInAt>=220;
+    if(key!==this.lastInKey||(v&&now-this.lastInAt>=33)||ackPending){
       this.lastInKey=key;this.lastInAt=now;
-      this.send({t:'in',seq:++this.inputSeq,x:v?+v.x.toFixed(2):0,y:v?+v.y.toFixed(2):0});
+      this.lastSentAck=this.lastStateVer||0;
+      this.send({t:'in',seq:++this.inputSeq,x:v?+v.x.toFixed(2):0,y:v?+v.y.toFixed(2):0,ack:this.lastSentAck});
     }
   }
 };
@@ -6895,7 +7359,7 @@ function openCoopOverlay(initialTab='host',prefillCode=''){
   $('dictOv').style.display='none';
   $('scoresOv').style.display='none';
   NET.tab=initialTab||NET.tab||'host';
-  if(prefillCode)NET.joinCode=prefillCode.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+  if(prefillCode)NET.joinCode=cleanRoomCode(prefillCode);
   renderCoopOverlay();
   $('coopOv').style.display='flex';
 }
@@ -6924,9 +7388,9 @@ function renderCoopOverlay(){
     const codeRow=document.createElement('div');codeRow.className='coopField';
     const cLbl=document.createElement('label');cLbl.textContent='Código:';
     const cIn=document.createElement('input');cIn.id='coopHostCode';cIn.className='coopInput';cIn.maxLength=12;
-    cIn.value=NET.roomCode;cIn.addEventListener('input',()=>{NET.roomCode=cIn.value.toUpperCase().replace(/[^A-Z0-9]/g,'')});
+    cIn.value=NET.roomCode;cIn.addEventListener('input',()=>{NET.roomCode=cleanRoomCode(cIn.value);renderCoopOverlay()});
     const rndBtn=document.createElement('button');rndBtn.type='button';rndBtn.className='b sm';rndBtn.textContent='🎲';rndBtn.title='Nuevo código';
-    rndBtn.addEventListener('click',()=>{NET.roomCode=genRoomCode();cIn.value=NET.roomCode});
+    rndBtn.addEventListener('click',()=>{NET.roomCode=genRoomCode();cIn.value=NET.roomCode;if(NET.role==='host')renderCoopOverlay()});
     codeRow.append(cLbl,cIn,rndBtn);
 
     const keyRow=document.createElement('div');keyRow.className='coopField';
@@ -6939,15 +7403,19 @@ function renderCoopOverlay(){
 
     if(NET.role==='host'){
       const inv=document.createElement('div');inv.className='coopCodeCard';
-      inv.innerHTML=`Sala <b>${NET.roomCode}</b> · Clave <b>${NET.roomKey}</b>`;
-      const copyBtn=document.createElement('button');copyBtn.type='button';copyBtn.className='b sm';copyBtn.textContent='📋 Copiar invitación';
-      copyBtn.addEventListener('click',()=>{
-        const base=location.href.split('?')[0];
-        const txt=`Sumate a mi sala en La Biblioteca Embrujada!\nEnlace: ${base}?sala=${NET.roomCode}\nCódigo: ${NET.roomCode}\nClave: ${NET.roomKey}`;
-        if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).catch(()=>{});
-        copyBtn.textContent='✅ ¡Copiado!';setTimeout(()=>{copyBtn.textContent='📋 Copiar invitación'},1600);
-      });
-      inv.appendChild(copyBtn);
+      if(NET.hostReady&&NET.activePeerCode===cleanRoomCode(NET.roomCode)){
+        inv.innerHTML=`🟢 Sala <b>${NET.roomCode}</b> ABIERTA · Clave <b>${NET.roomKey}</b>`;
+        const copyBtn=document.createElement('button');copyBtn.type='button';copyBtn.className='b sm';copyBtn.textContent='📋 Copiar invitación';
+        copyBtn.addEventListener('click',()=>{
+          const base=location.href.split('?')[0];
+          const txt=`Sumate a mi sala en La Biblioteca Embrujada!\nEnlace: ${base}?sala=${NET.roomCode}\nCódigo: ${NET.roomCode}\nClave: ${NET.roomKey}`;
+          if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).catch(()=>{});
+          copyBtn.textContent='✅ ¡Copiado!';setTimeout(()=>{copyBtn.textContent='📋 Copiar invitación'},1600);
+        });
+        inv.appendChild(copyBtn);
+      }else{
+        inv.innerHTML=`⏳ Registrando sala <b>${NET.roomCode}</b> en el servidor...`;
+      }
       box.appendChild(inv);
     }
 
@@ -6955,7 +7423,15 @@ function renderCoopOverlay(){
     [['coop','🤝 Cooperativo'],['vs','⚔️ Versus (VS)']].forEach(([sm,lbl])=>{
       const b=document.createElement('button');
       b.type='button';b.className='b sm'+(localSubMode===sm?' on':'');b.textContent=lbl;
-      b.addEventListener('click',()=>{localSubMode=sm;renderCoopOverlay()});
+      b.addEventListener('click',()=>{
+        localSubMode=sm;
+        if(NET.role==='host'&&NET.connected){
+          NET.send({t:'lobby_cfg',subMode:sm});
+          const btnLbl=sm==='vs'?'Empezar Versus':'Empezar Co-op';
+          NET.setStatus(`✅ ¡${NET.guestName} entró a la sala! Tocá "${btnLbl}".`,'ok');
+        }
+        renderCoopOverlay();
+      });
       modeRow.appendChild(b);
     });
     box.appendChild(modeRow);
@@ -6973,9 +7449,13 @@ function renderCoopOverlay(){
   }else{
     const codeRow=document.createElement('div');codeRow.className='coopField';
     const cLbl=document.createElement('label');cLbl.textContent='Código:';
-    const cIn=document.createElement('input');cIn.id='coopJoinCode';cIn.className='coopInput';cIn.maxLength=12;
-    cIn.placeholder='Ej: A7K4Q9M2';cIn.value=NET.joinCode||'';
-    cIn.addEventListener('input',()=>{NET.joinCode=cIn.value.toUpperCase().replace(/[^A-Z0-9]/g,'')});
+    const cIn=document.createElement('input');cIn.id='coopJoinCode';cIn.className='coopInput';cIn.maxLength=120;
+    cIn.placeholder='Ej: A7K4Q9M2 o link ?sala=...';cIn.value=NET.joinCode||'';
+    cIn.addEventListener('input',()=>{
+      const cl=cleanRoomCode(cIn.value);
+      NET.joinCode=cl;
+      if(cIn.value.includes('sala='))cIn.value=cl;
+    });
     codeRow.append(cLbl,cIn);
 
     const keyRow=document.createElement('div');keyRow.className='coopField';
@@ -7013,7 +7493,7 @@ function renderCoopOverlay(){
 try{
   const roomQ=new URLSearchParams(location.search).get('sala');
   if(roomQ){
-    const cl=roomQ.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+    const cl=cleanRoomCode(roomQ);
     if(cl.length>=3){playMode='online';NET.pendingRoom=cl;NET.joinCode=cl;NET.tab='join';}
   }
 }catch{}
@@ -7023,8 +7503,13 @@ if(NET.pendingRoom)openCoopOverlay('join',NET.pendingRoom);
 resizeCanvas();
 requestAnimationFrame(loop);
 
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&typeof NET!=='undefined'&&NET.peer&&NET.peer.disconnected&&!NET.peer.destroyed){
+    try{NET.peer.reconnect()}catch{}
+  }
+});
 
-// === Instalación PWA: caché del juego y orientación horizontal ===
+// === Instalación PWA: caché del juego, botón de instalación y orientación ===
 (() => {
   const isCoarseDevice = () => {
     try {
@@ -7043,27 +7528,31 @@ requestAnimationFrame(loop);
     if (!isCoarseDevice() || !isInstalledPwa()) return;
     try {
       if (screen.orientation && typeof screen.orientation.lock === 'function') {
-        screen.orientation.lock('landscape').catch(() => {
-          // La orientación del manifiesto es la preferencia principal.
-          // Algunos navegadores solo permiten lock bajo ciertas condiciones.
-        });
+        screen.orientation.lock('landscape').catch(() => {});
       }
     } catch (_) {}
   };
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPwaPrompt = e;
+    if (!G && $('ov') && $('ov').style.display !== 'none') refreshOpenMenuForViewport();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredPwaPrompt = null;
+    if (!G && $('ov') && $('ov').style.display !== 'none') refreshOpenMenuForViewport();
+  });
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js', { scope: './' })
         .then(registration => {
-          // Solicita comprobar actualizaciones al abrir la aplicación.
           registration.update().catch(() => {});
         })
         .catch(error => console.warn('[PWA] No se pudo registrar el service worker:', error));
     }, { once: true });
   }
 
-  // El manifiesto fija landscape en las plataformas compatibles; este intento
-  // adicional ayuda en navegadores que admiten Screen Orientation API.
   window.addEventListener('load', requestLandscape, { once: true });
   window.addEventListener('pageshow', requestLandscape);
   document.addEventListener('pointerdown', requestLandscape, { passive: true });

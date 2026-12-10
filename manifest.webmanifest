@@ -2,7 +2,7 @@
   "id": "./index.html",
   "name": "La Biblioteca Embrujada",
   "short_name": "Biblioteca",
-  "description": "Juego de palabras y supervivencia en una biblioteca embrujada.",
+  "description": "Juego de palabras y supervivencia en una biblioteca embrujada (1P, Co-op y VS).",
   "lang": "es-AR",
   "start_url": "./index.html",
   "scope": "./",
@@ -11,7 +11,7 @@
     "fullscreen",
     "standalone"
   ],
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#0d0716",
   "theme_color": "#120a1f",
   "categories": [
@@ -37,6 +37,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "./icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

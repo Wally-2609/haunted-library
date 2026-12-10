@@ -700,6 +700,56 @@ canvas{
 #slots2 .sl{width:28px;height:32px;flex:0 1 28px;font-size:18px;border-color:rgba(88,225,255,.78);color:#8ceeff}
 #slots2 .sl.f{background:linear-gradient(180deg,#8eefff,#2cb5dc);color:#102230;border-color:#d8fbff}
 #btnSpeak2{width:auto;padding:0 8px;gap:4px;font-size:12px;font-family:inherit;font-weight:bold}
+
+/* Modo inmersivo para teléfonos y tablets: tablero a pantalla completa y controles flotantes. */
+@media (max-width: 899px), (pointer: coarse){
+  body.mobileGame,body.mobileGame html{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#05030a}
+  body.mobileGame #app{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;margin:0;padding:0;gap:0;overflow:hidden}
+  body.mobileGame #mainArea{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;margin:0;padding:0;display:block;overflow:hidden;z-index:1}
+  body.mobileGame #hud,body.mobileGame #skillPanel{display:none!important}
+  body.mobileGame .stage{position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#05030a}
+  body.mobileGame #cv{border:0;border-radius:0;box-shadow:none;max-width:none;max-height:none}
+  body.mobileGame #topbar{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:0;width:100%;max-width:none;margin:0;padding:3px 7px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px;background:rgba(9,6,17,.38);border:0;border-radius:0;box-shadow:none;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);pointer-events:none}
+  body.mobileGame #topbar>*{pointer-events:auto}
+  body.mobileGame #topLeft{gap:5px}
+  body.mobileGame #topCenter{min-width:0;gap:6px;font-size:12px;justify-self:center}
+  body.mobileGame #tools{gap:3px;justify-self:end}
+  body.mobileGame #tools .ib{width:30px;height:29px;min-width:30px;padding:0;font-size:14px;border-radius:9px;background:rgba(22,13,36,.42);border-color:rgba(245,197,66,.28)}
+  body.mobileGame #lvlStat{font-size:11px;padding:2px 5px}
+  body.mobileGame #bestStat,body.mobileGame #gpBadge{display:none!important}
+  body.mobileGame #buffs{top:calc(env(safe-area-inset-top,0px) + 38px);left:8px;max-width:55%;gap:4px;z-index:3}
+  body.mobileGame .buff{font-size:10px;padding:2px 6px;background:rgba(12,8,20,.38);backdrop-filter:blur(5px)}
+  body.mobileGame #bottomHud{display:none!important}
+
+  body.mobileGame #padWrap{position:absolute;z-index:4;left:max(12px,env(safe-area-inset-left,0px));bottom:max(13px,env(safe-area-inset-bottom,0px));display:flex!important;align-items:flex-end;justify-content:flex-start;gap:0;padding:0;margin:0;background:transparent;border:0;box-shadow:none;pointer-events:none}
+  body.mobileGame #pad{display:grid;grid-template-columns:repeat(3,clamp(42px,7.2vmin,58px));grid-template-rows:repeat(3,clamp(42px,7.2vmin,58px));gap:3px;justify-content:center;pointer-events:auto}
+  body.mobileGame #pad button{width:100%;height:100%;padding:0;border-radius:50%;font-size:clamp(17px,3.2vmin,23px);font-weight:bold;color:rgba(255,255,255,.92);background:rgba(18,12,30,.34);border:1px solid rgba(255,255,255,.32);box-shadow:0 3px 12px rgba(0,0,0,.25);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+  body.mobileGame #pad button:active,body.mobileGame #pad button.act{color:#17101f;background:rgba(245,197,66,.78);border-color:rgba(255,239,180,.9)}
+  body.mobileGame #padWrap .padAct{display:none!important}
+
+  body.mobileGame .mobileActiveSkills{position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right,0px));bottom:max(13px,env(safe-area-inset-bottom,0px));width:min(44vw,280px);max-width:280px;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0;margin:0;background:transparent;pointer-events:auto}
+  body.mobileGame .skillsMini:not(.mobileActiveSkills){display:none!important}
+  body.mobileGame .mobileActiveSkills .miniTitle{display:none}
+  body.mobileGame .mobileActiveSkills .smBtn{min-width:0;min-height:43px;padding:5px 7px;border-radius:13px;background:rgba(13,9,23,.38);border:1px solid rgba(245,197,66,.46);box-shadow:0 3px 12px rgba(0,0,0,.24);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:rgba(255,255,255,.96);font-size:11px}
+  body.mobileGame .mobileActiveSkills .smBtn:disabled{opacity:.42}
+  body.mobileGame .mobileActiveSkills .smBtn:active,body.mobileGame .mobileActiveSkills .smBtn.touchPressed{background:rgba(245,197,66,.78);color:#17101f}
+  body.mobileGame .mobileActiveSkills .smKey{background:rgba(0,0,0,.22);border-color:rgba(255,255,255,.2);color:#ffe9a0}
+  body.mobileGame .mobileActiveSkills .smTxt{font-size:11px}
+  body.mobileGame .mobileActiveSkills .smBar{height:3px;background:rgba(255,255,255,.2)}
+  body.mobileGame .mobileActiveSkills .smFill{background:linear-gradient(90deg,#f5c542,#fff0a8)}
+}
+@media (max-width: 899px) and (orientation: portrait){
+  body.mobileGame .mobileActiveSkills{width:min(43vw,190px);grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;right:max(8px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px))}
+  body.mobileGame .mobileActiveSkills .smBtn{min-height:39px;padding:4px 5px}
+  body.mobileGame #padWrap{left:max(8px,env(safe-area-inset-left,0px));bottom:max(10px,env(safe-area-inset-bottom,0px))}
+}
+@media (max-height: 430px) and (orientation: landscape){
+  body.mobileGame #pad{grid-template-columns:repeat(3,clamp(38px,10vh,48px));grid-template-rows:repeat(3,clamp(38px,10vh,48px))}
+  body.mobileGame .mobileActiveSkills .smBtn{min-height:36px;padding:3px 6px}
+  body.mobileGame .mobileActiveSkills{gap:4px}
+  body.mobileGame #tools .ib{width:27px;height:26px;min-width:27px}
+}
+
 </style></head><body>
 <div id="app">
   <div id="topbar">
@@ -1454,6 +1504,40 @@ function buildRoomVisuals(){
 }
 
 // === Escalado HiDPI y Pantalla Completa ===
+function syncMobileGameLayout(active=Boolean(G)){
+  const app=$('app'),stage=$('stage'),pad=$('padWrap');
+  if(!app||!stage||!pad)return;
+  const mobile=Boolean(active&&window.matchMedia&&window.matchMedia('(max-width: 899px), (pointer: coarse)').matches);
+  document.body.classList.toggle('mobileGame',mobile);
+
+  const p1=$('p1SkillsHud'),p2=$('p2SkillsHud');
+  const restoreSkills=(box,id)=>{
+    if(!box)return;
+    box.classList.remove('mobileActiveSkills');
+    const home=$(id==='p1SkillsHud'?'hud':'skillPanel');
+    const anchor=$(id==='p1SkillsHud'?'ctrlP1Box':'ctrlP2Box');
+    if(home&&box.parentElement!==home)home.insertBefore(box,anchor&&anchor.parentElement===home?anchor:null);
+  };
+  restoreSkills(p1,'p1SkillsHud');
+  restoreSkills(p2,'p2SkillsHud');
+
+  if(mobile){
+    if(pad.parentElement!==stage)stage.appendChild(pad);
+    const localId=(typeof getLocalPlayerIdx==='function')?getLocalPlayerIdx():0;
+    const activeSkills=localId===1?p2:p1;
+    const inactiveSkills=localId===1?p1:p2;
+    if(inactiveSkills)inactiveSkills.style.display='none';
+    if(activeSkills){
+      activeSkills.classList.add('mobileActiveSkills');
+      activeSkills.style.display='grid';
+      stage.appendChild(activeSkills);
+    }
+  }else{
+    if(pad.parentElement!==app)app.appendChild(pad);
+  }
+  if(typeof resizeCanvas==='function')resizeCanvas();
+}
+
 function resizeCanvas(){
   const st=$('stage');if(!st)return;
   const r=st.getBoundingClientRect();
@@ -1473,15 +1557,27 @@ function resizeCanvas(){
 if(typeof ResizeObserver!=='undefined'){
   new ResizeObserver(resizeCanvas).observe($('stage'));
 }
-addEventListener('resize',resizeCanvas);
+addEventListener('resize',()=>{if(G)syncMobileGameLayout(true);resizeCanvas()});
+addEventListener('orientationchange',()=>{if(G)syncMobileGameLayout(true);resizeCanvas()});
 document.addEventListener('fullscreenchange',()=>{
   $('btnFull').textContent=document.fullscreenElement?'🗗':'⛶';
   resizeCanvas();
 });
 function toggleFullscreen(){
   try{
-    if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
-    else document.exitFullscreen().catch(()=>{});
+    if(!document.fullscreenElement){
+      const request=document.documentElement.requestFullscreen();
+      if(request&&typeof request.then==='function')request.then(()=>{
+        if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches&&screen.orientation&&screen.orientation.lock){
+          screen.orientation.lock('landscape').catch(()=>{});
+        }
+        if(G)syncMobileGameLayout(true);
+        resizeCanvas();
+      }).catch(()=>{});
+    }else{
+      document.exitFullscreen().catch(()=>{});
+      try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch{}
+    }
   }catch{}
 }
 
@@ -2474,6 +2570,7 @@ function goMenu(){
   recordRunScore();
   if(typeof NET!=='undefined'&&NET.role!=='none')NET.disconnect(true);
   G=null;dirSet.clear();dirSetP2.clear();touchVec=null;
+  syncMobileGameLayout(false);
   $('lvlStat').textContent='Nv. 1';
   $('lvlStat').classList.remove('hot');
   $('scoreStat').textContent='⭐ 0';
@@ -2593,6 +2690,7 @@ function start(){
   attachPlayerProxies(G);
   round();
   renderControlBoxes();
+  syncMobileGameLayout(true);
   resizeCanvas();
 }
 
@@ -5054,16 +5152,19 @@ document.addEventListener('dragstart',e=>{
 
 document.querySelectorAll('#pad button').forEach(b=>{
   const d=+b.dataset.d;
+  let activeDirectionSet=null;
   const on=e=>{
     e.preventDefault();
     try{b.setPointerCapture(e.pointerId)}catch{}
     b.classList.add('act');
-    dirSet.add(d);
+    activeDirectionSet=(typeof getLocalPlayerIdx==='function'&&getLocalPlayerIdx()===1)?dirSetP2:dirSet;
+    activeDirectionSet.add(d);
   };
   const off=e=>{
     if(e.cancelable)e.preventDefault();
     b.classList.remove('act');
-    dirSet.delete(d);
+    if(activeDirectionSet)activeDirectionSet.delete(d);
+    activeDirectionSet=null;
   };
   b.addEventListener('pointerdown',on,{passive:false});
   b.addEventListener('pointerup',off,{passive:false});

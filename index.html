@@ -3378,6 +3378,69 @@ function moveWithSlide(pos,dx,dy,rad,isPlayer=false){
   }
 }
 
+// Predicción local del movimiento del invitado. Solo replica física y colisiones:
+// el anfitrión sigue siendo la autoridad para recoger objetos, puntuar y activar eventos.
+function predictGuestMovement(dt,p,inp){
+  if(!G||!p||G.paused||G.over||G.t<=(G.freeze||0))return false;
+  const dts=Math.min(50,Math.max(0,dt))/1000;
+  if(dts<=0)return true;
+
+  if(G.t<(p.stunUntil||0)){
+    p.moving=false;p.vx=0;p.vy=0;
+    return false;
+  }
+  // Las volteretas y sus efectos siguen sincronizados por el anfitrión.
+  if(G.t<(p.rollUntil||0))return false;
+
+  if(p.hiding){
+    if(inp){p.hiding=false;p.hideSpot=null;}
+    else{
+      p.moving=false;p.vx=0;p.vy=0;
+      return false;
+    }
+  }
+
+  const boots=G.t<Math.max(G.bootsUntil||0,p.bootsUntil||0);
+  const onWeb=Array.isArray(G.webs)&&G.webs.some(wb=>Math.hypot(p.x-wb.x,p.y-wb.y)<0.55);
+  const spd=(p.carry&&!boots?5.25:6.4)
+    *(boots?1.38:1)
+    *(G.mods&&G.mods.turbo?1.25:1)
+    *(G.t<(G.hushSpeedUntil||0)?1.22:1)
+    *(G.t<(p.dodgeBoostUntil||0)?1.25:1)
+    *(G.t<(p.slowUntil||0)?0.6:1)
+    *(onWeb?0.55:1);
+
+  const ox=p.x,oy=p.y;
+  let tvx=inp?inp.x*spd:0;
+  let tvy=inp?inp.y*spd:0;
+  if(inp){
+    p.lastDx=inp.x;p.lastDy=inp.y;
+    if(Math.abs(inp.x)>0.2){p.f=inp.x<0?2:3;p.dir=p.f;}
+    else if(Math.abs(inp.y)>0.2){p.dir=inp.y<0?0:1;}
+
+    // Mantiene la misma ayuda de alineación contra paredes que usa updatePlayer().
+    if(Math.abs(inp.x)>0.85&&Math.abs(inp.y)<0.15){
+      const cy=Math.round(p.y),nx=Math.round(p.x)+Math.sign(inp.x);
+      if(!wall(nx,cy)&&!isGateClosed(nx,cy)&&Math.abs(p.y-cy)>0.02&&Math.abs(p.y-cy)<0.42){
+        tvy+=Math.sign(cy-p.y)*spd*0.95;
+      }
+    }else if(Math.abs(inp.y)>0.85&&Math.abs(inp.x)<0.15){
+      const cx=Math.round(p.x),ny=Math.round(p.y)+Math.sign(inp.y);
+      if(!wall(cx,ny)&&!isGateClosed(cx,ny)&&Math.abs(p.x-cx)>0.02&&Math.abs(p.x-cx)<0.42){
+        tvx+=Math.sign(cx-p.x)*spd*0.95;
+      }
+    }
+  }
+
+  const blend=1-Math.exp(-(inp?26:32)*dts);
+  p.vx+=(tvx-p.vx)*blend;
+  p.vy+=(tvy-p.vy)*blend;
+  if(!inp&&Math.hypot(p.vx,p.vy)<0.18){p.vx=0;p.vy=0;}
+  moveWithSlide(p,p.vx*dts,p.vy*dts,PLAYER_R,true);
+  p.moving=Math.hypot(p.x-ox,p.y-oy)>0.008;
+  return true;
+}
+
 function triggerRoll(p=getLocalPlayer(),inpOverride=null){
   if(!G||G.over||G.paused||G.t<=G.freeze||!p)return;
   if(G.t<p.rollUntil||G.t<p.rollCdUntil)return;
@@ -5108,15 +5171,7 @@ const NET={
     this.setStatus('Creando sala en línea...','');
     try{
       const PeerCtor=await loadPeerJs();
-      const peer=new PeerCtor(roomToPeerId(cleanCode),{
-		  debug:3,
-		  config:{
-			iceServers:[
-			  {urls:'stun:stun.l.google.com:19302'},
-			  {urls:'stun:stun1.l.google.com:19302'}
-			]
-		  }
-		});
+      const peer=new PeerCtor(roomToPeerId(cleanCode),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
       this.peer=peer;
       peer.on('open',()=>{
         this.setStatus(`Sala ${cleanCode} lista (Clave: ${cleanKey}). Esperando al compañero...`,'ok');
@@ -5169,23 +5224,14 @@ const NET={
     this.setStatus(`Conectando a la sala ${cleanCode}...`,'');
     try{
       const PeerCtor=await loadPeerJs();
-		  const peer=new PeerCtor(undefined,{
-	  debug:3,
-	  config:{
-		iceServers:[
-		  {urls:'stun:stun.l.google.com:19302'},
-		  {urls:'stun:stun1.l.google.com:19302'}
-		]
-	  }
-	});
+      const peer=new PeerCtor(undefined,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
       this.peer=peer;
-      peer.on('open',id=>{
-	  console.log('[HOST] Peer registrado:',id);
-	  console.log('[HOST] Sala esperada:',roomToPeerId(cleanCode));
+      peer.on('open',()=>{
+        const conn=peer.connect(roomToPeerId(cleanCode),{reliable:true});
         this.conn=conn;
-        peer.on('open',id=>{
-		  console.log('[GUEST] Peer registrado:',id);
-		  console.log('[GUEST] Buscando:',roomToPeerId(cleanCode));
+        conn.on('open',()=>{
+          this.setStatus('Validando clave...','');
+          conn.send({t:'auth',key:cleanKey,name:save.playerName||'Jugador 2'});
         });
         conn.on('data',msg=>{
           if(!msg||typeof msg!=='object')return;
@@ -5325,7 +5371,7 @@ const NET={
   },
   hostTick(now){
     if(this.role!=='host'||!this.connected||!G)return;
-    if(now-this.lastSnapAt<40)return;
+    if(now-this.lastSnapAt<33)return;
     this.lastSnapAt=now;
     this.send({
       t:'snap',gt:Math.round(G.t),
@@ -5391,7 +5437,8 @@ const NET={
       s.pls.forEach((arr,idx)=>{
         const pl=G.players[idx];if(!pl||!arr)return;
         pl.tx=arr[0];pl.ty=arr[1];
-        if(pl.tx!==undefined&&Math.hypot(pl.x-pl.tx,pl.y-pl.ty)>1.8){pl.x=pl.tx;pl.y=pl.ty}
+        // El personaje local del invitado se corrige en guestTick para evitar teletransportes.
+        if(idx!==getLocalPlayerIdx()&&pl.tx!==undefined&&Math.hypot(pl.x-pl.tx,pl.y-pl.ty)>1.8){pl.x=pl.tx;pl.y=pl.ty}
         pl.dir=arr[2];pl.f=arr[3];pl.moving=Boolean(arr[4]);pl.carry=arr[5]||null;
         pl.rollStart=arr[6];pl.rollUntil=arr[7];pl.invulnUntil=arr[8];pl.rollCdUntil=arr[9];
         pl.rollDx=arr[10];pl.hiding=Boolean(arr[11]);pl.hideSpot=arr[12]>=0?G.hideSpots[arr[12]]||null:null;
@@ -5426,20 +5473,46 @@ const NET={
   },
   guestTick(dt,now){
     if(this.role!=='guest'||!G)return;
-    const blend=Math.min(1,dt/45);
-    for(const pl of G.players){
-      if(typeof pl.tx==='number'){
-        pl.x+=(pl.tx-pl.x)*blend;
-        pl.y+=(pl.ty-pl.y)*blend;
+    const frameBlend=1-Math.exp(-Math.max(0,dt)/55);
+    const localIdx=getLocalPlayerIdx();
+
+    // El anfitrión se interpola normalmente; el invitado predice su propio movimiento.
+    for(let i=0;i<G.players.length;i++){
+      if(i===localIdx)continue;
+      const pl=G.players[i];
+      if(pl&&typeof pl.tx==='number'){
+        pl.x+=(pl.tx-pl.x)*frameBlend;
+        pl.y+=(pl.ty-pl.y)*frameBlend;
       }
     }
+
     if(typeof G.g.sx==='number'){
-      G.g.x+=(G.g.sx-G.g.x)*blend;
-      G.g.y+=(G.g.sy-G.g.y)*blend;
+      const ghostBlend=1-Math.exp(-Math.max(0,dt)/70);
+      G.g.x+=(G.g.sx-G.g.x)*ghostBlend;
+      G.g.y+=(G.g.sy-G.g.y)*ghostBlend;
     }
+
     const v=G.paused||G.over?null:getInputVecFor(0);
+    const local=G.players[localIdx];
+    const predicted=local?predictGuestMovement(dt,local,v):false;
+
+    // Reconciliación: correcciones pequeñas se absorben gradualmente; solo se
+    // hace un ajuste directo cuando la diferencia indica una desincronización grande.
+    if(local&&typeof local.tx==='number'&&typeof local.ty==='number'){
+      const dx=local.tx-local.x,dy=local.ty-local.y;
+      const distance=Math.hypot(dx,dy);
+      if(distance>1.65){
+        local.x=local.tx;local.y=local.ty;
+        local.vx=0;local.vy=0;
+      }else{
+        const correctionBlend=1-Math.exp(-Math.max(0,dt)/(predicted?145:65));
+        local.x+=dx*correctionBlend;
+        local.y+=dy*correctionBlend;
+      }
+    }
+
     const key=v?`${v.x.toFixed(2)},${v.y.toFixed(2)}`:'0,0';
-    if(key!==this.lastInKey||(v&&now-this.lastInAt>50)){
+    if(key!==this.lastInKey||(v&&now-this.lastInAt>=33)){
       this.lastInKey=key;this.lastInAt=now;
       this.send({t:'in',x:v?+v.x.toFixed(2):0,y:v?+v.y.toFixed(2):0});
     }
